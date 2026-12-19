@@ -1,0 +1,366 @@
+﻿@using Teacher_Attendance.Models.Entities
+@model Teacher_Attendance.Models.ViewModels.DashboardViewModel
+
+@{
+    ViewData["Title"] = "Departments & Buildings";
+
+    var departments = ViewBag.DepartmentList as List<Department> ?? [];
+    var counts = ViewBag.TeacherCountsByDept as Dictionary<string, int>
+        ?? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+    var isAdmin = User.IsInRole("ADMIN");
+}
+
+<style>
+    .dept-surface {
+        background: var(--bg-card);
+        border: 1px solid var(--border-soft);
+        border-radius: 22px;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.04);
+    }
+
+    .dept-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-soft);
+        border-radius: 18px;
+        padding: 18px;
+        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .dept-card:hover {
+        border-color: rgba(217, 70, 239, 0.45);
+        transform: translateY(-2px);
+        box-shadow: 0 14px 28px rgba(168, 85, 247, 0.12);
+    }
+
+    .dept-title {
+        color: var(--text-main);
+        font-weight: 700;
+    }
+
+    .dept-teacher-count {
+        color: #c026d3;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    html[data-theme="dark"] .dept-teacher-count {
+        color: #e879f9;
+    }
+
+    .dept-badge {
+        background: var(--bg-soft);
+        color: #c026d3;
+        border: 1px solid var(--border-soft);
+        border-radius: 999px;
+        font-weight: 600;
+    }
+
+    html[data-theme="dark"] .dept-badge {
+        color: #e879f9;
+    }
+
+    .btn-blue-outline {
+        background: var(--bg-card);
+        color: #c026d3;
+        border: 1px solid var(--border-soft);
+        border-radius: 12px;
+        font-weight: 600;
+        transition: all 0.2s ease;
+    }
+
+    .btn-blue-outline:hover {
+        background: linear-gradient(135deg, #ec4899 0%, #a855f7 55%, #7c3aed 100%);
+        color: #ffffff;
+        border-color: transparent;
+    }
+
+    .btn-red-outline {
+        background: var(--bg-card);
+        color: #dc2626;
+        border: 1px solid rgba(220, 38, 38, 0.28);
+        border-radius: 12px;
+        font-weight: 600;
+        transition: all 0.2s ease;
+    }
+
+    .btn-red-outline:hover {
+        background: #dc2626;
+        color: #ffffff;
+        border-color: #dc2626;
+    }
+
+    .btn-neutral {
+        background: var(--bg-soft);
+        color: var(--text-main);
+        border: 1px solid var(--border-soft);
+        border-radius: 12px;
+        font-weight: 600;
+        padding: 9px 16px;
+    }
+
+    .dept-modal-content {
+        background: var(--bg-card);
+        color: var(--text-main);
+        border: 1px solid var(--border-soft);
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18);
+    }
+
+    .dept-modal-header,
+    .dept-modal-footer {
+        background: var(--bg-soft);
+        border-color: var(--border-soft);
+        padding: 18px 22px;
+    }
+
+    .dept-modal-body {
+        padding: 22px;
+    }
+
+    .dept-form-control {
+        border-radius: 12px;
+        border: 1px solid var(--border-soft);
+        background: var(--bg-soft);
+        color: var(--text-main);
+        padding: 10px 12px;
+    }
+
+    .dept-form-control:focus {
+        border-color: #d946ef;
+        background: var(--bg-card);
+        color: var(--text-main);
+        box-shadow: 0 0 0 0.2rem rgba(217, 70, 239, 0.16);
+    }
+
+    .dept-form-label {
+        color: var(--text-main);
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .dept-action-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding-top: 14px;
+        border-top: 1px solid var(--border-soft);
+        margin-top: 16px;
+    }
+</style>
+
+<section class="dept-surface p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="h5 fw-bold mb-1">Departments &amp; Buildings</h2>
+            <div class="small" style="color: var(--text-muted);">
+                Manage academic departments and campus buildings
+            </div>
+        </div>
+
+        @if (isAdmin)
+        {
+            <button type="button"
+                    class="btn-portal-primary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#addDeptModal">
+                <i class="bi bi-plus-lg"></i>
+                <span>Add Department</span>
+            </button>
+        }
+    </div>
+
+    <div class="row g-3" id="departmentsGrid">
+        @foreach (var dept in departments)
+        {
+            var teacherCount = counts.TryGetValue(dept.DeptName.Trim(), out var c) ? c : 0;
+
+            <div class="col-md-6 col-lg-4 dept-item">
+                <div class="dept-card h-100 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="badge dept-badge px-3 py-2">
+                                <i class="bi bi-building me-1"></i>
+                                Dept
+                            </span>
+
+                            <span class="dept-teacher-count">
+                                <i class="bi bi-people-fill me-1"></i>
+                                @teacherCount Teachers
+                            </span>
+                        </div>
+
+                        <h3 class="h6 dept-title mb-2">
+                            @dept.DeptName
+                        </h3>
+
+                        <div class="small mb-3" style="color: var(--text-muted);">
+                            <i class="bi bi-geo-alt me-1"></i>
+                            @(string.IsNullOrWhiteSpace(dept.Building)
+                                ? "Academic Campus"
+                                : dept.Building)
+                        </div>
+                    </div>
+
+                    @if (isAdmin)
+                    {
+                        <div class="dept-action-row">
+                            <button type="button"
+                                    class="btn btn-sm btn-blue-outline flex-fill"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#editDeptModal-@dept.DeptId">
+                                <i class="bi bi-pencil-square me-1"></i>
+                                Edit
+                            </button>
+
+                            <form asp-controller="Departments"
+                                  asp-action="Delete"
+                                  method="post"
+                                  class="d-inline flex-fill"
+                                  onsubmit="return confirm('Delete this department?');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="deptId" value="@dept.DeptId" />
+                                <button type="submit" class="btn btn-sm btn-red-outline w-100">
+                                    <i class="bi bi-trash me-1"></i>
+                                    Delete
+                                </button>
+                            </form>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            @if (isAdmin)
+            {
+                <div class="modal fade"
+                     id="editDeptModal-@dept.DeptId"
+                     tabindex="-1"
+                     aria-labelledby="editDeptTitle-@dept.DeptId"
+                     aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content dept-modal-content">
+                            <form asp-controller="Departments" asp-action="Edit" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="deptId" value="@dept.DeptId" />
+
+                                <div class="modal-header dept-modal-header">
+                                    <h5 class="modal-title fw-bold" id="editDeptTitle-@dept.DeptId">
+                                        <i class="bi bi-pencil-square me-2" style="color: #d946ef;"></i>
+                                        Edit Department
+                                    </h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+
+                                <div class="modal-body dept-modal-body d-flex flex-column gap-3">
+                                    <div>
+                                        <label class="form-label dept-form-label">Department Name</label>
+                                        <input type="text"
+                                               name="deptName"
+                                               value="@dept.DeptName"
+                                               class="form-control dept-form-control"
+                                               required />
+                                    </div>
+
+                                    <div>
+                                        <label class="form-label dept-form-label">Building</label>
+                                        <input type="text"
+                                               name="building"
+                                               value="@dept.Building"
+                                               class="form-control dept-form-control" />
+                                    </div>
+                                </div>
+
+                                <div class="modal-footer dept-modal-footer">
+                                    <button type="button" class="btn btn-neutral" data-bs-dismiss="modal">Cancel</button>
+                                    <button type="submit" class="btn-portal-primary">
+                                        <i class="bi bi-check2-circle"></i>
+                                        Save Changes
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+
+        @if (departments.Count == 0)
+        {
+            <div class="col-12 text-center py-5" style="color: var(--text-muted);">
+                No departments found.
+            </div>
+        }
+    </div>
+</section>
+
+@if (isAdmin)
+{
+    <div class="modal fade"
+         id="addDeptModal"
+         tabindex="-1"
+         aria-labelledby="addDeptTitle"
+         aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content dept-modal-content">
+                <form asp-controller="Departments" asp-action="Create" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <div class="modal-header dept-modal-header">
+                        <h5 class="modal-title fw-bold" id="addDeptTitle">
+                            <i class="bi bi-plus-circle-fill me-2" style="color: #d946ef;"></i>
+                            Add Department
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+
+                    <div class="modal-body dept-modal-body d-flex flex-column gap-3">
+                        <div>
+                            <label class="form-label dept-form-label">Department Name</label>
+                            <input type="text"
+                                   name="deptName"
+                                   class="form-control dept-form-control"
+                                   placeholder="Enter department name"
+                                   required />
+                        </div>
+
+                        <div>
+                            <label class="form-label dept-form-label">Building</label>
+                            <input type="text"
+                                   name="building"
+                                   class="form-control dept-form-control"
+                                   placeholder="Academic Campus" />
+                        </div>
+                    </div>
+
+                    <div class="modal-footer dept-modal-footer">
+                        <button type="button" class="btn btn-neutral" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn-portal-primary">
+                            <i class="bi bi-plus-lg"></i>
+                            Create
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            const topSearch = document.getElementById("globalTopSearch");
+            const cards = document.querySelectorAll("#departmentsGrid .dept-item");
+            if (!(topSearch instanceof HTMLInputElement)) return;
+
+            topSearch.addEventListener("input", () => {
+                const q = topSearch.value.trim().toLowerCase();
+                cards.forEach(card => {
+                    if (!(card instanceof HTMLElement)) return;
+                    const text = String(card.textContent || "").toLowerCase();
+                    card.style.display = !q || text.includes(q) ? "" : "none";
+                });
+            });
+        })();
+    </script>
+}

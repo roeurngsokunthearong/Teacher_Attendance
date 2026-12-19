@@ -1,0 +1,565 @@
+﻿@using System.Globalization
+@model Teacher_Attendance.Models.ViewModels.DashboardViewModel
+
+@{
+ViewData["Title"] = "Teachers Directory (TEACHERS)";
+ViewData["HideTopSearch"] = true;
+
+var departmentsFromBag = ViewBag.Departments as IEnumerable<string> ?? Enumerable.Empty<string>();
+var existingDepartments = departmentsFromBag
+.Concat(Model.Teachers.Select(t => t.Department ?? string.Empty))
+.Where(d => !string.IsNullOrWhiteSpace(d))
+.Select(d => d.Trim())
+.Distinct(StringComparer.OrdinalIgnoreCase)
+.OrderBy(d => d)
+.ToList();
+
+var shiftOptions = new[] { "Morning", "Afternoon" };
+var extraShifts = Model.Teachers
+.Where(t => !string.IsNullOrWhiteSpace(t.ShiftName))
+.Select(t => t.ShiftName!.Trim())
+.Where(s => !shiftOptions.Contains(s, StringComparer.OrdinalIgnoreCase))
+.Distinct(StringComparer.OrdinalIgnoreCase)
+.OrderBy(s => s)
+.ToList();
+
+var maxTeacherNum = 1000;
+foreach (var t in Model.Teachers)
+{
+if (string.IsNullOrWhiteSpace(t.TeacherCode)) continue;
+var digits = new string(t.TeacherCode.Where(char.IsDigit).ToArray());
+if (int.TryParse(digits, out var num) && num > maxTeacherNum)
+{
+maxTeacherNum = num;
+}
+}
+var nextTeacherCode = $"T{maxTeacherNum + 1}";
+}
+
+<style>
+    .teachers-surface {
+        background: var(--bg-card);
+        border: 1px solid var(--border-soft);
+        border-radius: 22px;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+        padding: 24px;
+    }
+
+    .teachers-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+
+    .teachers-filters {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .teachers-dept-select,
+    .teachers-search-input {
+        height: 42px;
+        min-height: 42px;
+        border-radius: 12px;
+        border: 1px solid var(--border-soft);
+        background: var(--bg-soft);
+        color: var(--text-main);
+        font-size: 14px;
+        padding: 0 14px;
+    }
+
+    .teachers-dept-select {
+        width: 220px;
+        flex: 0 0 220px;
+    }
+
+    .teachers-search-input {
+        width: 280px;
+        flex: 0 1 280px;
+    }
+
+    .teachers-dept-select:focus,
+    .teachers-search-input:focus {
+        border-color: #a855f7;
+        background: var(--bg-card);
+        color: var(--text-main);
+        box-shadow: 0 0 0 0.2rem rgba(168, 85, 247, 0.16);
+    }
+
+    .teachers-table-wrap {
+        border: 1px solid var(--border-soft);
+        border-radius: 18px;
+        overflow: hidden;
+        background: var(--bg-card);
+    }
+
+    .teachers-table {
+        min-width: 900px;
+        margin-bottom: 0;
+        --bs-table-bg: transparent;
+        --bs-table-color: var(--text-main);
+        --bs-table-hover-bg: var(--bg-soft);
+        --bs-table-border-color: var(--border-soft);
+    }
+
+    .teachers-table thead th {
+        background: var(--bg-soft);
+        color: var(--text-muted);
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        padding: 14px 16px;
+        white-space: nowrap;
+        border-bottom: 1px solid var(--border-soft);
+    }
+
+    .teachers-table tbody td {
+        padding: 14px 16px;
+        vertical-align: middle;
+        border-bottom: 1px solid var(--border-soft);
+    }
+
+    .teachers-avatar {
+        width: 38px;
+        height: 38px;
+        border-radius: 999px;
+        object-fit: cover;
+        border: 1.5px solid var(--border-soft);
+        background: var(--bg-soft);
+        color: #9333ea;
+        font-weight: 800;
+        font-size: 14px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .teachers-action-group {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        flex-wrap: nowrap;
+    }
+
+    .btn-teacher-edit,
+    .btn-teacher-delete {
+        height: 36px;
+        padding: 0 14px;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: var(--bg-card);
+        white-space: nowrap;
+    }
+
+    .btn-teacher-edit {
+        color: #9333ea;
+        border: 1px solid rgba(147, 51, 234, 0.34);
+    }
+
+    .btn-teacher-edit:hover {
+        background: rgba(147, 51, 234, 0.12);
+        color: #7e22ce;
+    }
+
+    .btn-teacher-delete {
+        color: #dc2626;
+        border: 1px solid rgba(220, 38, 38, 0.34);
+    }
+
+    .btn-teacher-delete:hover {
+        background: rgba(220, 38, 38, 0.12);
+        color: #b91c1c;
+    }
+
+    .teacher-modal-content {
+        background: var(--bg-card);
+        color: var(--text-main);
+        border: 1px solid var(--border-soft);
+        border-radius: 20px;
+        overflow: hidden;
+    }
+
+    .teacher-modal-header,
+    .teacher-modal-footer {
+        background: var(--bg-soft);
+        border-color: var(--border-soft);
+    }
+
+    @@media (max-width: 768px) {
+        .teachers-filters {
+            flex-wrap: wrap;
+            width: 100%;
+        }
+
+        .teachers-dept-select,
+        .teachers-search-input {
+            width: 100%;
+            flex: 1 1 100%;
+        }
+    }
+</style>
+
+<section class="teachers-surface">
+    <div class="teachers-toolbar">
+        <div class="teachers-filters">
+            <select id="teacherDeptFilter" class="form-select teachers-dept-select" aria-label="Filter by department">
+                <option value="">All Departments</option>
+                @foreach (var dept in existingDepartments)
+                {
+                <option value="@dept">@dept</option>
+                }
+            </select>
+
+            <input id="teacherSearchBox"
+                   type="search"
+                   class="form-control teachers-search-input"
+                   placeholder="Search code, name, shift..."
+                   aria-label="Search teachers" />
+        </div>
+
+        <button type="button"
+                class="btn-portal-primary"
+                data-bs-toggle="modal"
+                data-bs-target="#addTeacherModal">
+            <i class="bi bi-person-plus"></i>
+            Add Teacher
+        </button>
+    </div>
+
+    <div class="table-responsive teachers-table-wrap">
+        <table id="directoryTable" class="table table-hover align-middle teachers-table">
+            <thead>
+            <tr>
+                <th>Code</th>
+                <th>Teacher Profile</th>
+                <th>Department</th>
+                <th>Shift</th>
+                <th>Phone</th>
+                <th>Monthly Late</th>
+                <th class="text-end">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            @if (Model.Teachers.Count == 0)
+            {
+            <tr>
+                <td colspan="7" class="text-center text-muted py-5">No teachers found.</td>
+            </tr>
+            }
+            else
+            {
+            @foreach (var t in Model.Teachers)
+            {
+            var lateRow = Model.MonthlyReport.FirstOrDefault(m => m.TeacherId == t.TeacherId);
+            var deptTrim = t.Department?.Trim() ?? "";
+
+            <tr data-department="@deptTrim">
+                <td class="fw-semibold">@t.TeacherCode</td>
+                <td>
+                    <div class="d-flex align-items-center gap-2">
+                        @if (t.PhotoBlob is { Length: > 0 })
+                        {
+                        <img src="@Url.Action("TeacherPhoto", "Teachers", new { id = t.TeacherId })"
+                             alt="@t.FullName"
+                             class="teachers-avatar" />
+                        }
+                        else
+                        {
+                        <span class="teachers-avatar">
+                                            @(string.IsNullOrWhiteSpace(t.FullName) ? "T" : t.FullName.Trim().Substring(0, 1).ToUpperInvariant())
+                                        </span>
+                        }
+                        <span class="fw-semibold">@t.FullName</span>
+                    </div>
+                </td>
+                <td>@(string.IsNullOrWhiteSpace(t.Department) ? "-" : t.Department)</td>
+                <td>@(string.IsNullOrWhiteSpace(t.ShiftName) ? "-" : t.ShiftName)</td>
+                <td>@(string.IsNullOrWhiteSpace(t.Phone) ? "-" : t.Phone)</td>
+                <td>
+                                <span class="badge rounded-pill bg-warning text-dark px-3">
+                                    @(lateRow?.MonthlyLateCount ?? 0) days
+                                </span>
+                </td>
+                <td class="text-end">
+                    <div class="teachers-action-group">
+                        <button type="button"
+                                class="btn btn-teacher-edit btn-edit-teacher"
+                                data-id="@t.TeacherId"
+                                data-code="@t.TeacherCode"
+                                data-name="@t.FullName"
+                                data-dept="@t.Department"
+                                data-shift="@t.ShiftName"
+                                data-phone="@t.Phone"
+                                data-bs-toggle="modal"
+                                data-bs-target="#editTeacherModal">
+                            <i class="bi bi-pencil-square"></i>
+                            Edit
+                        </button>
+
+                        <form asp-controller="Teachers"
+                              asp-action="Delete"
+                              method="post"
+                              class="d-inline"
+                              onsubmit="return confirm('Delete @t.FullName?');">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="teacherId" value="@t.TeacherId" />
+                            <button type="submit" class="btn btn-teacher-delete">
+                                <i class="bi bi-trash3"></i>
+                                Delete
+                            </button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            }
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- ADD NEW TEACHER MODAL -->
+<div class="modal fade" id="addTeacherModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content teacher-modal-content">
+            <form asp-controller="Teachers" asp-action="Create" method="post" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <div class="modal-header teacher-modal-header">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-person-plus me-2"></i>Add New Teacher
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body d-flex flex-column gap-3">
+                    <div>
+                        <label class="form-label small fw-semibold">Teacher Code (Auto)</label>
+                        <input type="text"
+                               id="addTeacherCode"
+                               name="teacherCode"
+                               value="@nextTeacherCode"
+                               class="form-control"
+                               readonly />
+                    </div>
+
+                    <div>
+                        <label class="form-label small fw-semibold">Full Name</label>
+                        <input type="text"
+                               name="fullName"
+                               class="form-control"
+                               placeholder="Enter full name"
+                               required />
+                    </div>
+
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Department</label>
+                            <select name="department" class="form-select" required>
+                                <option value="">-- Select Department --</option>
+                                @foreach (var dept in existingDepartments)
+                                {
+                                <option value="@dept">@dept</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Shift</label>
+                            <select name="shiftName" class="form-select" required>
+                                <option value="">-- Select Shift --</option>
+                                <option value="Morning">Morning</option>
+                                <option value="Afternoon">Afternoon</option>
+                                @foreach (var shift in extraShifts)
+                                {
+                                <option value="@shift">@shift</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="form-label small fw-semibold">Phone</label>
+                        <input type="text"
+                               name="phone"
+                               class="form-control"
+                               placeholder="Enter phone number" />
+                    </div>
+
+                    <div>
+                        <label class="form-label small fw-semibold">Photo (Optional)</label>
+                        <input type="file" name="photo" accept="image/*" class="form-control" />
+                    </div>
+                </div>
+                <div class="modal-footer teacher-modal-footer">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+                    <button type="submit" class="btn-portal-primary">
+                        <i class="bi bi-check-lg"></i> Save Teacher
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- EDIT TEACHER MODAL -->
+<div class="modal fade" id="editTeacherModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content teacher-modal-content">
+            <form asp-controller="Teachers" asp-action="Edit" method="post" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="editTeacherId" name="teacherId" />
+                <div class="modal-header teacher-modal-header">
+                    <h5 class="modal-title fw-bold">Update Teacher</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body d-flex flex-column gap-3">
+                    <div>
+                        <label class="form-label small fw-semibold">Teacher Code</label>
+                        <input type="text"
+                               id="editTeacherCode"
+                               name="teacherCode"
+                               class="form-control"
+                               readonly
+                               required />
+                    </div>
+
+                    <div>
+                        <label class="form-label small fw-semibold">Full Name</label>
+                        <input type="text"
+                               id="editFullName"
+                               name="fullName"
+                               class="form-control"
+                               required />
+                    </div>
+
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Department</label>
+                            <select id="editDepartment" name="department" class="form-select" required>
+                                <option value="">-- Select Department --</option>
+                                @foreach (var dept in existingDepartments)
+                                {
+                                <option value="@dept">@dept</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-6">
+                            <label for="editShiftName" class="form-label small fw-semibold">Shift</label>
+                            <select id="editShiftName" name="shiftName" class="form-select" required>
+                                <option value="">-- Select Shift --</option>
+                                <option value="Morning">Morning</option>
+                                <option value="Afternoon">Afternoon</option>
+                                @foreach (var shift in extraShifts)
+                                {
+                                <option value="@shift">@shift</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="form-label small fw-semibold">Phone</label>
+                        <input type="text" id="editPhone" name="phone" class="form-control" />
+                    </div>
+
+                    <div>
+                        <label class="form-label small fw-semibold">Replace Photo (Optional)</label>
+                        <input type="file" name="photo" accept="image/*" class="form-control" />
+                    </div>
+                </div>
+                <div class="modal-footer teacher-modal-footer">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+                    <button type="submit" class="btn-portal-primary">Update Teacher</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    (function () {
+        const searchInput = document.getElementById("teacherSearchBox");
+        const deptFilter = document.getElementById("teacherDeptFilter");
+        const dirRows = document.querySelectorAll("#directoryTable tbody tr[data-department]");
+
+        function applyFilters() {
+            const q = (searchInput?.value || "").toLowerCase().trim();
+            const dept = (deptFilter?.value || "").toLowerCase().trim();
+
+            dirRows.forEach(row => {
+                const rowDept = (row.getAttribute("data-department") || "").toLowerCase().trim();
+                const textMatch = !q || row.textContent.toLowerCase().includes(q);
+                const deptMatch = !dept || rowDept === dept;
+                row.style.display = (textMatch && deptMatch) ? "" : "none";
+            });
+        }
+
+        searchInput?.addEventListener("input", applyFilters);
+        deptFilter?.addEventListener("change", applyFilters);
+
+        const addModalEl = document.getElementById("addTeacherModal");
+        addModalEl?.addEventListener("show.bs.modal", function () {
+            const codeInput = document.getElementById("addTeacherCode");
+            if (codeInput instanceof HTMLInputElement) {
+                codeInput.value = "@nextTeacherCode";
+            }
+        });
+
+        function setSelectValueCaseInsensitive(selectEl, val) {
+            if (!(selectEl instanceof HTMLSelectElement)) return;
+            const cleanVal = (val || "").trim().toLowerCase();
+            if (!cleanVal) {
+                selectEl.value = "";
+                return;
+            }
+            const matched = Array.from(selectEl.options)
+                .find(o => o.value.trim().toLowerCase() === cleanVal);
+            if (matched) {
+                selectEl.value = matched.value;
+            } else {
+                const opt = document.createElement("option");
+                opt.value = val.trim();
+                opt.textContent = val.trim();
+                selectEl.appendChild(opt);
+                selectEl.value = opt.value;
+            }
+        }
+
+        document.querySelectorAll(".btn-edit-teacher").forEach(btn => {
+            btn.addEventListener("click", function () {
+                const idEl = document.getElementById("editTeacherId");
+                const codeEl = document.getElementById("editTeacherCode");
+                const nameEl = document.getElementById("editFullName");
+                const deptEl = document.getElementById("editDepartment");
+                const shiftEl = document.getElementById("editShiftName");
+                const phoneEl = document.getElementById("editPhone");
+
+                if (idEl instanceof HTMLInputElement) idEl.value = (this.dataset.id || "").trim();
+                if (codeEl instanceof HTMLInputElement) codeEl.value = (this.dataset.code || "").trim();
+                if (nameEl instanceof HTMLInputElement) nameEl.value = (this.dataset.name || "").trim();
+                if (phoneEl instanceof HTMLInputElement) phoneEl.value = (this.dataset.phone || "").trim();
+
+                setSelectValueCaseInsensitive(deptEl, this.dataset.dept || "");
+                setSelectValueCaseInsensitive(shiftEl, this.dataset.shift || "");
+            });
+        });
+    })();
+</script>
+}

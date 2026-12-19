@@ -1,0 +1,210 @@
+﻿@model Teacher_Attendance.Models.ViewModels.DashboardViewModel
+@{
+ViewData["Title"] = "Dashboard";
+
+var departmentGroups = Model.Teachers
+.Where(t => !string.IsNullOrWhiteSpace(t.Department))
+.GroupBy(t => t.Department)
+.ToList();
+var deptCount = ViewBag.TotalDepartments is int dCount ? dCount : departmentGroups.Count;
+var absentCount = Math.Max(0, Model.TotalTeachers - Model.PresentCount - Model.LateCount - Model.PendingLeavesCount);
+var labels = Model.MonthlyReport.Select(m => m.FullName).ToList();
+var lateCounts = Model.MonthlyReport.Select(m => m.MonthlyLateCount).ToList();
+var presentPct = Model.TotalTeachers > 0
+? (int)Math.Round(Model.PresentCount * 100.0 / Model.TotalTeachers)
+: 0;
+}
+
+<style>
+    .dash-muted {
+        color: var(--text-muted, #a098ae);
+    }
+
+    .dash-indigo-link {
+        color: #c084fc;
+    }
+
+    .dash-hero {
+        background: var(--bg-card);
+        border: 1px solid var(--border-soft);
+        border-radius: 22px;
+        padding: 24px 26px;
+    }
+
+    .dash-kpi {
+        background: var(--bg-card);
+        border: 1px solid var(--border-soft);
+        border-radius: 18px;
+        padding: 18px 20px;
+    }
+
+    .dash-panel {
+        background: var(--bg-card);
+        border: 1px solid var(--border-soft);
+        border-radius: 20px;
+        padding: 20px;
+    }
+
+    .dash-chart-box {
+        height: 230px;
+    }
+</style>
+
+<div class="row g-4">
+    <div class="col-12">
+        <section class="dash-hero d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h2 class="h4 fw-bold mb-1">Check your daily attendance &amp; schedules</h2>
+                <div class="small dash-muted">
+                    Active teachers across @deptCount departments &bull; @presentPct% present today
+                </div>
+            </div>
+            <a asp-controller="Attendance"
+               asp-action="ExportMonthlyReportCsv"
+               asp-route-year="@DateTime.Today.Year"
+               asp-route-month="@DateTime.Today.Month"
+               class="btn-portal-primary text-decoration-none">
+                <i class="bi bi-download"></i>
+                Export CSV
+            </a>
+        </section>
+
+        <section class="row g-3 mb-4">
+            <div class="col-sm-6 col-xl-3">
+                <div class="dash-kpi h-100">
+                    <div class="small dash-muted">Total Teachers</div>
+                    <div class="fs-3 fw-bold mt-1">@Model.TotalTeachers+</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="dash-kpi h-100">
+                    <div class="small dash-muted">Present Today</div>
+                    <div class="fs-3 fw-bold mt-1">@Model.PresentCount+</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="dash-kpi h-100">
+                    <div class="small dash-muted">Pending Leaves</div>
+                    <div class="fs-3 fw-bold mt-1">@Model.PendingLeavesCount+</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="dash-kpi h-100">
+                    <div class="small dash-muted">Departments</div>
+                    <div class="fs-3 fw-bold mt-1">@deptCount+</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="row g-4 mb-4">
+            <div class="col-lg-6">
+                <div class="dash-panel h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h3 class="h6 fw-bold mb-0">Monthly Late Activity</h3>
+                        <span class="badge rounded-pill px-3 py-1" style="background: rgba(168,85,247,0.18); color: #d8b4fe;">PL/SQL</span>
+                    </div>
+                    <div class="dash-chart-box">
+                        <canvas id="monthlyLateChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="dash-panel h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h3 class="h6 fw-bold mb-0">Today Breakdown</h3>
+                        <span class="small dash-muted">@presentPct%</span>
+                    </div>
+                    <div class="dash-chart-box">
+                        <canvas id="todayBreakdownChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="dash-panel">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h3 class="h6 fw-bold mb-0">Teacher Monthly Summary</h3>
+                <a asp-controller="Teachers" asp-action="Index" class="small text-decoration-none dash-indigo-link">All teachers</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead>
+                    <tr class="small dash-muted">
+                        <th>Code</th>
+                        <th>Teacher</th>
+                        <th>Department</th>
+                        <th>Late Days</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var row in Model.MonthlyReport)
+                    {
+                    <tr>
+                        <td class="fw-semibold">@row.TeacherCode</td>
+                        <td>@row.FullName</td>
+                        <td>@row.Department</td>
+                        <td>@row.MonthlyLateCount days</td>
+                    </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    (function () {
+        const ChartCtor = window["Chart"];
+        if (typeof ChartCtor !== "function") return;
+
+        const lateCtx = document.getElementById("monthlyLateChart");
+        if (lateCtx) {
+            new ChartCtor(lateCtx, {
+                type: "line",
+                data: {
+                    labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(labels)),
+                    datasets: [{
+                        label: "Late Days",
+                        data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(lateCounts)),
+                        borderColor: "#c084fc",
+                        backgroundColor: "rgba(192, 132, 252, 0.16)",
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                }
+            });
+        }
+
+        const breakdownCtx = document.getElementById("todayBreakdownChart");
+        if (breakdownCtx) {
+            new ChartCtor(breakdownCtx, {
+                type: "bar",
+                data: {
+                    labels: ["Present", "Late", "Leave", "Absent"],
+                    datasets: [{
+                        label: "Teachers",
+                        data: [@Model.PresentCount, @Model.LateCount, @Model.PendingLeavesCount, @absentCount],
+                        backgroundColor: ["#34d399", "#c084fc", "#a855f7", "#6366f1"],
+                        borderRadius: 10,
+                        maxBarThickness: 46
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                }
+            });
+        }
+    })();
+</script>
+}

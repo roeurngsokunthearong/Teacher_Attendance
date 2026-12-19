@@ -1,0 +1,7 @@
+﻿bin/
+obj/
+.vs/
+.idea/
+BuildHost-net472/
+BuildHost-netcore/
+appsettings.*.local.json

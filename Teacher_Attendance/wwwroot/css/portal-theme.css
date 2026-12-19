@@ -1,0 +1,54 @@
+﻿/* ReSharper disable CssNotResolved */
+:root,
+html[data-theme="light"] {
+    --bg-canvas: #fdf2f8;
+    --bg-shell: #ffffff;
+    --bg-sidebar: #f5e8ff;
+    --bg-card: #ffffff;
+    --bg-soft: #fdf4ff;
+    --border-soft: #f3e8ff;
+    --text-main: #1e1b4b;
+    --text-muted: #6b7280;
+    --accent: #d946ef;
+    --accent-2: #8b5cf6;
+    --shadow-shell: 0 24px 60px rgba(126, 34, 206, 0.12);
+}
+
+html[data-theme="dark"] {
+    --bg-canvas: #12101d;
+    --bg-shell: #181526;
+    --bg-sidebar: #1d1830;
+    --bg-card: #231f35;
+    --bg-soft: #2b2642;
+    --border-soft: rgba(217, 70, 239, 0.18);
+    --text-main: #f5f3ff;
+    --text-muted: #a19ab8;
+    --accent: #e879f9;
+    --accent-2: #a78bfa;
+    --shadow-shell: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+/* Bootstrap 5.3 Dark Mode Table Contrast Overrides */
+html[data-theme="dark"] .table,
+html[data-theme="dark"] .table > :not(caption) > * > * {
+    --bs-table-bg: var(--bg-card);
+    --bs-table-accent-bg: var(--bg-soft);
+    background-color: var(--bg-card) !important;
+    color: var(--text-main) !important;
+    border-color: var(--border-soft) !important;
+}
+
+html[data-theme="dark"] .table thead th {
+    background-color: var(--bg-soft) !important;
+    color: var(--text-muted) !important;
+}
+
+html[data-theme="dark"] .table tbody tr:hover > * {
+    background-color: var(--bg-soft) !important;
+}
+
+html[data-theme="dark"] .table tbody td .text-muted,
+html[data-theme="dark"] .table tbody td small {
+    color: var(--text-muted) !important;
+}
+/* ReSharper restore CssNotResolved */

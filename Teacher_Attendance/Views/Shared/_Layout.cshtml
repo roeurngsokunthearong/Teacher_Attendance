@@ -1,0 +1,448 @@
+﻿@using System.Globalization
+@using System.Security.Claims
+
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - TeacherAttendance</title>
+
+    <!-- ReSharper disable once Html.PathError -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <!-- ReSharper disable once Html.PathError -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/portal-theme.css" asp-append-version="true" />
+    <!-- ReSharper disable once Html.PathError -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+            background: var(--bg-canvas);
+            color: var(--text-main);
+            padding: 18px;
+        }
+
+        .portal-shell {
+            max-width: 1480px;
+            min-height: calc(100vh - 36px);
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 230px minmax(0, 1fr) 310px;
+            background: var(--bg-shell);
+            border: 1px solid var(--border-soft);
+            border-radius: 28px;
+            overflow: hidden;
+            box-shadow: var(--shadow-shell);
+        }
+
+        .portal-shell-wide {
+            grid-template-columns: 230px minmax(0, 1fr);
+        }
+
+        /* LEFT SIDEBAR */
+        .portal-sidebar {
+            background: linear-gradient(180deg, #f3e8ff 0%, #fae8ff 55%, #fce7f3 100%);
+            padding: 24px 16px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            border-right: 1px solid var(--border-soft);
+        }
+
+        html[data-theme="dark"] .portal-sidebar {
+            background: linear-gradient(180deg, #1b172b 0%, #231d38 100%);
+        }
+
+        .portal-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 8px 18px;
+            font-weight: 800;
+            font-size: 18px;
+            color: var(--text-main);
+        }
+
+        .portal-brand-mark {
+            width: 34px;
+            height: 34px;
+            border-radius: 11px;
+            background: linear-gradient(135deg, #ec4899 0%, #a855f7 55%, #7c3aed 100%);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+
+        .portal-cta {
+            width: 100%;
+            border: 1px solid var(--border-soft);
+            background: var(--bg-card);
+            color: var(--text-main);
+            border-radius: 16px;
+            padding: 11px 14px;
+            font-weight: 700;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            text-decoration: none;
+            margin-bottom: 18px;
+            box-shadow: 0 8px 20px rgba(168, 85, 247, 0.08);
+        }
+
+        .portal-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .portal-link {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 11px 14px;
+            border-radius: 14px;
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.16s ease;
+        }
+
+        .portal-link:hover {
+            color: var(--text-main);
+            background: rgba(217, 70, 239, 0.1);
+        }
+
+        /* ReSharper disable once CssUnusedSymbol */
+        .portal-link-active {
+            color: #ffffff;
+            background: linear-gradient(135deg, #ec4899 0%, #a855f7 55%, #7c3aed 100%);
+            box-shadow: 0 10px 22px rgba(168, 85, 247, 0.28);
+        }
+
+        .portal-promo {
+            margin-top: 18px;
+            border-radius: 20px;
+            padding: 16px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-soft);
+        }
+
+        /* CENTER WORKSPACE */
+        .portal-center {
+            padding: 24px 26px 32px;
+            min-width: 0;
+        }
+
+        .portal-topbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .portal-search {
+            min-width: 240px;
+            border-radius: 999px;
+            border: 1px solid var(--border-soft);
+            background: var(--bg-soft);
+            color: var(--text-main);
+            padding: 8px 16px;
+            font-size: 13px;
+        }
+
+        .portal-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-soft);
+            border-radius: 22px;
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.04);
+        }
+
+        .btn-portal-primary {
+            background: linear-gradient(135deg, #ec4899 0%, #a855f7 55%, #7c3aed 100%);
+            color: #ffffff;
+            border: none;
+            border-radius: 999px;
+            padding: 9px 18px;
+            font-size: 13px;
+            font-weight: 700;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            box-shadow: 0 10px 22px rgba(168, 85, 247, 0.25);
+        }
+
+        .btn-portal-primary:hover {
+            color: #ffffff;
+            opacity: 0.95;
+        }
+
+        .btn-portal-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: 1px solid var(--border-soft);
+            background: var(--bg-card);
+            color: var(--text-main);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        /* RIGHT PANEL */
+        .portal-right {
+            background: var(--bg-soft);
+            border-left: 1px solid var(--border-soft);
+            padding: 24px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .portal-avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ec4899 0%, #a855f7 55%, #7c3aed 100%);
+            color: #ffffff;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .portal-timeline-pill {
+            border-radius: 14px;
+            padding: 10px 12px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-soft);
+            border-left: 4px solid #d946ef;
+            font-size: 12px;
+        }
+
+        .portal-timeline-pill-alt {
+            border-left-color: #8b5cf6;
+        }
+
+        @@media (max-width: 1200px) {
+            .portal-shell:not(.portal-shell-wide) {
+                grid-template-columns: 220px minmax(0, 1fr);
+            }
+
+            .portal-right {
+                grid-column: 1 / -1;
+                border-left: none;
+                border-top: 1px solid var(--border-soft);
+            }
+        }
+
+        @@media (max-width: 860px) {
+            body {
+                padding: 0;
+            }
+
+            .portal-shell,
+            .portal-shell-wide {
+                grid-template-columns: 1fr;
+                border-radius: 0;
+            }
+
+            .portal-sidebar {
+                border-right: none;
+                border-bottom: 1px solid var(--border-soft);
+            }
+        }
+    </style>
+</head>
+<body>
+@{
+var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+
+var isDashboard = string.Equals(currentController, "Attendance", StringComparison.OrdinalIgnoreCase)
+&& string.Equals(currentAction, "Index", StringComparison.OrdinalIgnoreCase);
+
+var userName = User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(User.Identity.Name)
+? User.Identity.Name
+: "Mariya";
+var userRole = User.FindFirst(ClaimTypes.Role)?.Value ?? "Admin";
+var isAdmin = User.IsInRole("ADMIN");
+var userInitial = !string.IsNullOrWhiteSpace(userName) ? userName[..1].ToUpperInvariant() : "M";
+}
+
+<div class="portal-shell @(isDashboard ? "" : "portal-shell-wide")">
+    <!-- SIDEBAR -->
+    <aside class="portal-sidebar">
+        <div>
+            <div class="portal-brand">
+                <span class="portal-brand-mark">TA</span>
+                <span>ATTENDANCE</span>
+            </div>
+
+            <a asp-controller="Attendance" asp-action="Logs" class="portal-cta">
+                <span>Log attendance</span>
+                <i class="bi bi-plus-circle-fill" style="color: #d946ef;"></i>
+            </a>
+
+            <nav class="portal-nav">
+                <a asp-controller="Attendance" asp-action="Index"
+                   class="portal-link @(isDashboard ? "portal-link-active" : "")">
+                    <span><i class="bi bi-grid me-2"></i>Dashboard</span>
+                </a>
+                <a asp-controller="Teachers" asp-action="Index"
+                   class="portal-link @(currentController == "Teachers" ? "portal-link-active" : "")">
+                    <span><i class="bi bi-people me-2"></i>Teachers</span>
+                </a>
+                <a asp-controller="Attendance" asp-action="Logs"
+                   class="portal-link @(currentController == "Attendance" && currentAction == "Logs" ? "portal-link-active" : "")">
+                    <span><i class="bi bi-activity me-2"></i>Tracking</span>
+                </a>
+                <a asp-controller="LeaveRequests" asp-action="Index"
+                   class="portal-link @(currentController == "LeaveRequests" ? "portal-link-active" : "")">
+                    <span><i class="bi bi-inbox me-2"></i>Leave Requests</span>
+                    <span class="badge rounded-pill bg-light text-dark">@(ViewBag.PendingLeavesCount ?? 0)</span>
+                </a>
+                <a asp-controller="Departments" asp-action="Index"
+                   class="portal-link @(currentController == "Departments" ? "portal-link-active" : "")">
+                    <span><i class="bi bi-building me-2"></i>Departments</span>
+                </a>
+                <a asp-controller="Accounts" asp-action="Index"
+                   class="portal-link @(currentController == "Accounts" ? "portal-link-active" : "")">
+                    <span><i class="bi bi-gear me-2"></i>@(isAdmin ? "Accounts" : "Setting")</span>
+                </a>
+            </nav>
+        </div>
+
+        <div class="portal-promo">
+            <div class="fw-bold small mb-1">Oracle DB Live</div>
+            <!-- ReSharper disable once Spelling -->
+            <div class="small mb-2" style="color: #6b7280;">TeacherAttendance &bull; FREEPDB1</div>
+            <form asp-controller="Accounts" asp-action="Logout" method="post">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-sm btn-portal-primary w-100 justify-content-center">
+                    <i class="bi bi-box-arrow-right"></i> Logout
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <!-- CENTER -->
+    <main class="portal-center">
+        <header class="portal-topbar">
+            <div class="d-flex align-items-center gap-3 flex-wrap">
+                <div class="fw-bold fs-5">@ViewData["Title"]</div>
+                <input id="globalTopSearch" type="search" class="portal-search" placeholder="Search..." aria-label="Search" />
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" id="themeToggleBtn" class="btn-portal-icon" title="Switch Light / Dark Theme" aria-label="Switch theme">
+                    <i id="themeToggleIcon" class="bi bi-moon-stars"></i>
+                </button>
+                <a asp-controller="LeaveRequests" asp-action="Index" class="btn-portal-icon" title="Leave Requests">
+                    <i class="bi bi-bell"></i>
+                </a>
+                <a asp-controller="Attendance" asp-action="Logs" class="btn-portal-primary">
+                    <i class="bi bi-plus-lg"></i> Check-In
+                </a>
+            </div>
+        </header>
+
+        @if (TempData["Success"] is string successMsg)
+        {
+        <div class="alert alert-success alert-dismissible fade show rounded-4 border-0 mb-3" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>@successMsg
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        }
+        @if (TempData["Error"] is string errorMsg)
+        {
+        <div class="alert alert-danger alert-dismissible fade show rounded-4 border-0 mb-3" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@errorMsg
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        }
+
+        @RenderBody()
+    </main>
+
+    <!-- RIGHT PROFILE & SCHEDULE PANEL (DASHBOARD ONLY) -->
+    @if (isDashboard)
+    {
+    <aside class="portal-right">
+        <div class="d-flex justify-content-between align-items-center">
+            <span class="fw-bold small">My profile</span>
+            <span class="small" style="color: #6b7280;">@DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCulture)</span>
+        </div>
+
+        <div class="portal-card p-3 d-flex align-items-center gap-3">
+            <div class="portal-avatar">@userInitial</div>
+            <div class="min-w-0">
+                <div class="fw-bold text-truncate">Good morning, @userName</div>
+                <div class="small text-truncate" style="color: #6b7280;">@userRole &bull; Portal V2.4</div>
+            </div>
+        </div>
+
+        <div class="portal-card p-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold small">Schedule &amp; Shifts</span>
+                <a asp-controller="Attendance" asp-action="Logs" class="small text-decoration-none" style="color: #d946ef;">See all</a>
+            </div>
+            <div class="d-flex flex-column gap-2">
+                <div class="portal-timeline-pill">
+                    <div class="fw-bold">Morning Shift</div>
+                    <div style="color: #6b7280;">07:30 AM &ndash; 11:30 AM</div>
+                </div>
+                <div class="portal-timeline-pill portal-timeline-pill-alt">
+                    <div class="fw-bold">Evening Shift</div>
+                    <div style="color: #6b7280;">01:30 PM &ndash; 05:30 PM</div>
+                </div>
+            </div>
+        </div>
+    </aside>
+    }
+</div>
+
+<!-- ReSharper disable once Html.PathError -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    (function () {
+        const root = document.documentElement;
+        const btn = document.getElementById("themeToggleBtn");
+        const icon = document.getElementById("themeToggleIcon");
+        const storageKey = "teacher_att_theme";
+        const saved = localStorage.getItem(storageKey) || "light";
+
+        function applyTheme(theme) {
+            root.setAttribute("data-theme", theme);
+            localStorage.setItem(storageKey, theme);
+            if (icon) {
+                icon.className = theme === "dark" ? "bi bi-sun" : "bi bi-moon-stars";
+            }
+        }
+
+        applyTheme(saved);
+        btn?.addEventListener("click", () => {
+            const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+            applyTheme(next);
+        });
+    })();
+</script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

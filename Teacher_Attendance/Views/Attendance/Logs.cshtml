@@ -1,0 +1,380 @@
+﻿@using System.Globalization
+@model Teacher_Attendance.Models.ViewModels.DashboardViewModel
+
+@{
+ViewData["Title"] = "Attendance Log Records";
+var todayStr = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+var fromDate = ViewBag.FromDate as string ?? todayStr;
+var toDate = ViewBag.ToDate as string ?? todayStr;
+}
+
+<style>
+    .att-surface {
+        background: var(--bg-card);
+        border: 1px solid var(--border-soft);
+        border-radius: 22px;
+        padding: 24px;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    .att-label {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--text-main);
+        margin-bottom: 6px;
+        display: block;
+    }
+
+    .att-control {
+        min-height: 44px;
+        border-radius: 12px;
+        border: 1px solid var(--border-soft);
+        background: var(--bg-soft);
+        color: var(--text-main);
+        padding: 8px 14px;
+        font-size: 14px;
+    }
+
+    .att-control:focus {
+        border-color: #c026d3;
+        background: var(--bg-card);
+        color: var(--text-main);
+        box-shadow: 0 0 0 0.2rem rgba(192, 38, 211, 0.18);
+        outline: none;
+    }
+
+    .att-picker {
+        position: relative;
+        min-width: 280px;
+        max-width: 360px;
+        width: 100%;
+    }
+
+    .att-picker-btn {
+        width: 100%;
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 14px;
+        border-radius: 12px;
+        border: 1px solid var(--border-soft);
+        background: var(--bg-soft);
+        color: var(--text-main);
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .att-picker-btn:focus {
+        border-color: #c026d3;
+        box-shadow: 0 0 0 0.2rem rgba(192, 38, 211, 0.18);
+        outline: none;
+    }
+
+    .att-picker-label {
+        font-size: 14px;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .att-picker-menu {
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        right: 0;
+        z-index: 1050;
+        max-height: 290px;
+        overflow-y: auto;
+        border-radius: 14px;
+        border: 1px solid var(--border-soft);
+        background: var(--bg-card);
+        box-shadow: 0 14px 30px rgba(15, 23, 42, 0.28);
+        padding: 6px;
+        display: none;
+    }
+
+    .att-picker.open .att-picker-menu {
+        display: block;
+    }
+
+    .att-picker-option {
+        width: 100%;
+        border: 0;
+        background: transparent;
+        border-radius: 10px;
+        padding: 9px 12px;
+        text-align: left;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        color: var(--text-main);
+        cursor: pointer;
+    }
+
+    .att-picker-option:hover,
+    .att-picker-option.is-selected {
+        background: rgba(192, 38, 211, 0.16);
+    }
+
+    .att-picker-name {
+        font-size: 13.5px;
+        font-weight: 700;
+        line-height: 1.25;
+    }
+
+    .att-picker-dept {
+        font-size: 12px;
+        color: var(--text-muted);
+        line-height: 1.2;
+    }
+
+    .att-table thead th {
+        background: var(--bg-soft);
+        color: var(--text-muted);
+        font-size: 12px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--border-soft);
+        white-space: nowrap;
+    }
+
+    .att-table tbody td {
+        padding: 14px 16px;
+        color: var(--text-main);
+        border-bottom: 1px solid var(--border-soft);
+        vertical-align: middle;
+    }
+
+    .att-table tbody tr:hover {
+        background: var(--bg-soft);
+    }
+
+    .att-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 800;
+    }
+
+    .att-pill.present { background: rgba(22, 163, 74, 0.16); color: #22c55e; }
+    .att-pill.late { background: rgba(245, 158, 11, 0.16); color: #f59e0b; }
+    .att-pill.on-leave { background: rgba(168, 85, 247, 0.18); color: #c084fc; }
+</style>
+
+<section class="att-surface">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+        <form id="attCheckInForm" asp-controller="Attendance" asp-action="CheckIn" method="post" class="d-flex flex-wrap align-items-end gap-2">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="returnAction" value="Logs" />
+            <div>
+                <label class="att-label">
+                    <i class="bi bi-person-check me-1"></i>Select Teacher to Check-In
+                </label>
+
+                <div class="att-picker" id="checkinTeacherPicker">
+                    <input type="hidden" id="checkinTeacher" name="teacherId" value="" />
+                    <button type="button" class="att-picker-btn" id="checkinTeacherBtn" aria-expanded="false">
+                        <span class="att-picker-label" id="checkinTeacherLabel">-- Choose Teacher --</span>
+                        <i class="bi bi-chevron-down"></i>
+                    </button>
+
+                    <div class="att-picker-menu" id="checkinTeacherMenu" role="listbox">
+                        @foreach (var t in Model.Teachers)
+                        {
+                        var dept = string.IsNullOrWhiteSpace(t.Department) ? "-" : t.Department;
+                        <button type="button"
+                                class="att-picker-option"
+                                data-id="@t.TeacherId"
+                                data-code="@t.TeacherCode"
+                                data-name="@t.FullName"
+                                data-dept="@dept">
+                            <span class="att-picker-name">@t.TeacherCode - @t.FullName</span>
+                            <span class="att-picker-dept">@dept</span>
+                        </button>
+                        }
+                    </div>
+                </div>
+                <small class="d-block mt-1" style="color: var(--text-muted);">
+                    Department: <strong id="checkinTeacherDept">-</strong>
+                </small>
+            </div>
+            <button type="submit" class="btn-portal-primary">
+                <i class="bi bi-box-arrow-in-right"></i> Check-In Now
+            </button>
+        </form>
+
+        <form asp-controller="Attendance" asp-action="Logs" method="get" class="d-flex flex-wrap align-items-end gap-2">
+            <div>
+                <label for="attFromDate" class="att-label">From Date</label>
+                <input id="attFromDate" type="date" name="fromDate" value="@fromDate" class="form-control att-control" />
+            </div>
+            <div>
+                <label for="attToDate" class="att-label">To Date</label>
+                <input id="attToDate" type="date" name="toDate" value="@toDate" class="form-control att-control" />
+            </div>
+            <button type="submit" class="btn-portal-primary">
+                <i class="bi bi-funnel"></i> Filter
+            </button>
+            <a asp-controller="Attendance"
+               asp-action="Logs"
+               asp-route-fromDate="@todayStr"
+               asp-route-toDate="@todayStr"
+               class="btn btn-outline-secondary rounded-pill px-3"
+               style="min-height: 44px; display: inline-flex; align-items: center;">
+                <i class="bi bi-calendar-day me-1"></i> Today
+            </a>
+        </form>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table att-table mb-0">
+            <thead>
+            <tr>
+                <th>ATT ID</th>
+                <th>Teacher Name</th>
+                <th>Department</th>
+                <th>Date</th>
+                <th>Check In</th>
+                <th>Check Out</th>
+                <th>Status</th>
+                <th class="text-end">Action</th>
+            </tr>
+            </thead>
+            <tbody>
+            @if (Model.TodayRecords.Count == 0)
+            {
+            <tr>
+                <td colspan="8" class="text-center py-5" style="color: var(--text-muted);">
+                    <i class="bi bi-calendar-x fs-2 d-block mb-2"></i>
+                    No attendance records found for the selected date range.
+                </td>
+            </tr>
+            }
+            else
+            {
+            @foreach (var r in Model.TodayRecords)
+            {
+            var st = (r.Status ?? string.Empty).ToUpperInvariant();
+            var isOnLeave = st == "ON_LEAVE";
+            var pillClass = st switch
+            {
+            "PRESENT" => "present",
+            "LATE" => "late",
+            "ON_LEAVE" => "on-leave",
+            _ => "present"
+            };
+
+            <tr>
+                <td class="fw-bold">#@r.AttendanceId</td>
+                <td class="fw-semibold">@(r.Teacher?.FullName ?? $"Teacher #{r.TeacherId}")</td>
+                <td>@(r.Teacher?.Department ?? "-")</td>
+                <td>@r.WorkDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
+                <td>
+                    @if (isOnLeave)
+                    {
+                    <span class="small fw-semibold" style="color: #c084fc;">បានដាក់ច្បាប់ក្នុងថ្ងៃនេះ</span>
+                    }
+                    else
+                    {
+                    @(r.CheckInTime?.ToString("HH:mm:ss") ?? "-")
+                    }
+                </td>
+                <td>@(isOnLeave ? "-" : (r.CheckOutTime?.ToString("HH:mm:ss") ?? "-"))</td>
+                <td>
+                    <span class="att-pill @pillClass">@st</span>
+                    @if (!string.IsNullOrWhiteSpace(r.Remarks))
+                    {
+                    <div class="small mt-1" style="color: var(--text-muted);">@r.Remarks</div>
+                    }
+                </td>
+                <td class="text-end">
+                    @if (!isOnLeave && r.CheckOutTime is null)
+                    {
+                    <form asp-controller="Attendance" asp-action="CheckOut" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="attendanceId" value="@r.AttendanceId" />
+                        <button type="submit" class="btn btn-sm btn-outline-light rounded-pill px-3">
+                            Check-Out
+                        </button>
+                    </form>
+                    }
+                    else
+                    {
+                    <span class="text-muted small">@(isOnLeave ? "On Leave" : "Done")</span>
+                    }
+                </td>
+            </tr>
+            }
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<script>
+    (function () {
+        const picker = document.getElementById("checkinTeacherPicker");
+        const btn = document.getElementById("checkinTeacherBtn");
+        const menu = document.getElementById("checkinTeacherMenu");
+        const label = document.getElementById("checkinTeacherLabel");
+        const hiddenInput = document.getElementById("checkinTeacher");
+        const deptPreview = document.getElementById("checkinTeacherDept");
+        const form = document.getElementById("attCheckInForm");
+
+        if (!picker || !btn || !menu || !label || !hiddenInput || !deptPreview) return;
+
+        function closePicker() {
+            picker.classList.remove("open");
+            btn.setAttribute("aria-expanded", "false");
+        }
+
+        btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            const shouldOpen = !picker.classList.contains("open");
+            closePicker();
+            if (shouldOpen) {
+                picker.classList.add("open");
+                btn.setAttribute("aria-expanded", "true");
+            }
+        });
+
+        menu.querySelectorAll(".att-picker-option").forEach((option) => {
+            option.addEventListener("click", () => {
+                const id = option.getAttribute("data-id") || "";
+                const code = option.getAttribute("data-code") || "";
+                const name = option.getAttribute("data-name") || "";
+                const dept = option.getAttribute("data-dept") || "-";
+
+                hiddenInput.value = id;
+                label.textContent = code ? `${code} - ${name}` : name;
+                deptPreview.textContent = dept;
+
+                menu.querySelectorAll(".att-picker-option").forEach((el) => el.classList.remove("is-selected"));
+                option.classList.add("is-selected");
+                closePicker();
+            });
+        });
+
+        document.addEventListener("click", (e) => {
+            if (e.target instanceof Node && !picker.contains(e.target)) {
+                closePicker();
+            }
+        });
+
+        form?.addEventListener("submit", (e) => {
+            if (!hiddenInput.value) {
+                e.preventDefault();
+                picker.classList.add("open");
+                btn.setAttribute("aria-expanded", "true");
+            }
+        });
+    })();
+</script>

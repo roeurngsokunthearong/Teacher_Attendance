@@ -1,0 +1,420 @@
+﻿@using System.Globalization
+@{
+Layout = null;
+ViewData["Title"] = "User Register - TEACHER ATTENDANCE";
+var returnUrl = ViewData["ReturnUrl"] as string;
+var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCulture);
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background-color: #090d16;
+            background-image:
+                radial-gradient(circle at 20% 20%, rgba(37, 99, 235, 0.25), transparent 45%),
+                radial-gradient(circle at 80% 80%, rgba(14, 165, 233, 0.14), transparent 45%);
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+        }
+
+        .reg-card {
+            width: 100%;
+            max-width: 410px;
+            background-color: #ffffff;
+            border: 1px solid rgba(226, 232, 240, 0.95);
+            border-radius: 18px;
+            padding: 18px 22px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+        }
+
+        .hero-brand {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .hero-icon-lg {
+            width: 44px;
+            height: 44px;
+            border-radius: 13px;
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 20px rgba(37, 99, 235, 0.32);
+            margin-bottom: 6px;
+        }
+
+        .system-full-title {
+            font-size: 14px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            color: #0f172a;
+            line-height: 1.2;
+        }
+
+        .date-chip {
+            margin-top: 4px;
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            color: #475569;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 10px;
+            border-radius: 999px;
+        }
+
+        .role-pills {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .role-pill {
+            border: 1.5px solid #e2e8f0;
+            background-color: #f8fafc;
+            color: #334155;
+            border-radius: 9px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .role-pill:hover {
+            border-color: #93c5fd;
+        }
+
+        .role-pill.active {
+            border-color: #2563eb;
+            background-color: #eff6ff;
+            color: #1d4ed8;
+            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+        }
+
+        .form-label {
+            color: #1e293b;
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 3px;
+        }
+
+        .form-control, .form-select {
+            border-radius: 9px;
+            padding: 6px 10px;
+            border: 1.5px solid #cbd5e1;
+            font-size: 13px;
+            color: #0f172a;
+            background-color: #ffffff;
+        }
+
+        .form-control::placeholder {
+            color: #94a3b8;
+            opacity: 1;
+            transition: opacity 0.15s ease;
+        }
+
+        .form-control:focus::placeholder {
+            opacity: 0;
+        }
+
+        .form-control:focus, .form-select:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+        }
+
+        .photo-upload-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .photo-preview-sm {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 1.5px solid #cbd5e1;
+            background-color: #f8fafc;
+            flex-shrink: 0;
+        }
+
+        .pass-group .form-control {
+            border-right: 0;
+            border-top-right-radius: 0;
+            border-bottom-right-radius: 0;
+        }
+
+        .btn-eye {
+            border: 1.5px solid #cbd5e1;
+            border-left: 0;
+            border-radius: 0 9px 9px 0;
+            background-color: #ffffff;
+            color: #475569;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 10px;
+            cursor: pointer;
+        }
+
+        .btn-eye:hover {
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+
+        .btn-submit-main {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            border: none;
+            border-radius: 10px;
+            padding: 9px 14px;
+            font-weight: 700;
+            font-size: 14px;
+            color: #ffffff;
+            box-shadow: 0 8px 18px rgba(37, 99, 235, 0.28);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .btn-submit-main:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 12px 22px rgba(37, 99, 235, 0.35);
+            color: #ffffff;
+        }
+
+        @@media (max-width: 576px) {
+            .reg-card {
+                padding: 16px 15px;
+                border-radius: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="reg-card">
+    <div class="hero-brand">
+        <div class="hero-icon-lg" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                <path d="M6 12v5c3 3 9 3 12 0v-5" />
+            </svg>
+        </div>
+        <div class="system-full-title">TEACHER ATTENDANCE</div>
+        <span class="date-chip">@todayBadge</span>
+    </div>
+
+    <div class="mb-2 text-center">
+        <h1 class="h6 fw-bold text-dark mb-0">User Register</h1>
+        <p class="text-muted small mb-0" style="font-size: 12px;">Create an account to access Dashboard</p>
+    </div>
+
+    @if (TempData["Error"] is string errorMsg)
+    {
+    <div class="alert alert-danger py-1.5 px-2.5 small rounded-3 mb-2" role="alert">
+        @errorMsg
+    </div>
+    }
+
+    <div id="clientValidationAlert" class="alert alert-warning py-1.5 px-2.5 small rounded-3 mb-2 d-none" role="alert"></div>
+
+    <form id="registerForm" asp-controller="Accounts" asp-action="Register" method="post" enctype="multipart/form-data" autocomplete="off" class="d-flex flex-column gap-2">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="returnUrl" value="@returnUrl" />
+
+        <div>
+            <label for="username" class="form-label">Username</label>
+            <input id="username"
+                   type="text"
+                   name="username"
+                   class="form-control"
+                   placeholder="User name"
+                   autocomplete="off"
+                   required />
+        </div>
+
+        <div>
+            <label for="fullName" class="form-label">Full Name</label>
+            <input id="fullName"
+                   type="text"
+                   name="fullName"
+                   class="form-control"
+                   placeholder="Full name"
+                   autocomplete="off"
+                   required />
+        </div>
+
+        <div>
+            <label for="password" class="form-label">Password</label>
+            <div class="input-group pass-group">
+                <input id="password"
+                       type="password"
+                       name="password"
+                       class="form-control"
+                       placeholder="Password"
+                       autocomplete="new-password"
+                       minlength="6"
+                       required />
+                <button type="button" id="btnTogglePass" class="btn-eye" title="Show or hide password" aria-label="Show or hide password">
+                    <svg id="eyeOpenIcon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+                        <circle cx="12" cy="12" r="3" />
+                    </svg>
+                    <svg id="eyeClosedIcon" class="d-none" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                        <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.4 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                        <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.6 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                        <line x1="2" y1="2" x2="22" y2="22" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <div>
+            <label for="confirmPassword" class="form-label">Confirm Password</label>
+            <input id="confirmPassword"
+                   type="password"
+                   name="confirmPassword"
+                   class="form-control"
+                   placeholder="Comfirm Password"
+                   autocomplete="new-password"
+                   minlength="6"
+                   required />
+        </div>
+
+        <div>
+            <label for="photo" class="form-label">Upload Photo</label>
+            <div class="photo-upload-row">
+                <img id="photoPreview"
+                     src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='38' height='38' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='1.8'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 20c0-4 3.6-7 8-7s8 3 8 7'/%3E%3C/svg%3E"
+                     alt="Photo preview"
+                     class="photo-preview-sm" />
+                <input id="photo"
+                       type="file"
+                       name="photo"
+                       accept="image/*"
+                       class="form-control" />
+            </div>
+        </div>
+
+        <div>
+            <label class="form-label">Role</label>
+            <div class="role-pills">
+                <button type="button" class="role-pill" data-role="ADMIN">ADMIN</button>
+                <button type="button" class="role-pill active" data-role="TEACHER">TEACHER</button>
+            </div>
+            <select id="role" name="role" class="form-select d-none" required>
+                <option value="ADMIN">ADMIN</option>
+                <option value="TEACHER" selected>TEACHER</option>
+            </select>
+        </div>
+
+        <button type="submit" class="btn-submit-main w-100 mt-1">
+            Register
+        </button>
+
+        <div class="text-center small text-muted pt-2 mt-1 border-top" style="font-size: 12px;">
+            <span>Already have an account?</span>
+            <a asp-controller="Accounts" asp-action="Login" asp-route-returnUrl="@returnUrl" class="text-decoration-none fw-bold ms-1" style="color: #2563eb;">
+                Login
+            </a>
+        </div>
+    </form>
+</div>
+
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    (function () {
+        const userInput = document.getElementById("username");
+        const fullNameInput = document.getElementById("fullName");
+        const passInput = document.getElementById("password");
+        const confirmInput = document.getElementById("confirmPassword");
+        const photoInput = document.getElementById("photo");
+        const photoPreview = document.getElementById("photoPreview");
+        const roleSelect = document.getElementById("role");
+        const rolePills = document.querySelectorAll(".role-pill");
+        const toggleBtn = document.getElementById("btnTogglePass");
+        const eyeOpenIcon = document.getElementById("eyeOpenIcon");
+        const eyeClosedIcon = document.getElementById("eyeClosedIcon");
+        const formEl = document.getElementById("registerForm");
+        const alertBox = document.getElementById("clientValidationAlert");
+
+        // Clear any browser autofilled values on load
+        setTimeout(function () {
+            if (userInput) userInput.value = "";
+            if (fullNameInput) fullNameInput.value = "";
+            if (passInput) passInput.value = "";
+            if (confirmInput) confirmInput.value = "";
+        }, 50);
+
+        if (photoInput && photoPreview) {
+            photoInput.addEventListener("change", function (event) {
+                const file = event.target.files && event.target.files[0];
+                if (file) {
+                    photoPreview.src = URL.createObjectURL(file);
+                }
+            });
+        }
+
+        rolePills.forEach(function (pill) {
+            pill.addEventListener("click", function () {
+                const roleVal = this.getAttribute("data-role");
+                if (roleSelect && roleVal) {
+                    roleSelect.value = roleVal;
+                }
+                rolePills.forEach(function (p) {
+                    p.classList.toggle("active", p === pill);
+                });
+            });
+        });
+
+        if (toggleBtn && passInput && eyeOpenIcon && eyeClosedIcon) {
+            toggleBtn.addEventListener("click", function () {
+                const isPass = passInput.type === "password";
+                passInput.type = isPass ? "text" : "password";
+                eyeOpenIcon.classList.toggle("d-none", isPass);
+                eyeClosedIcon.classList.toggle("d-none", !isPass);
+            });
+        }
+
+        if (formEl && alertBox && passInput && confirmInput) {
+            formEl.addEventListener("submit", function (event) {
+                alertBox.classList.add("d-none");
+                alertBox.textContent = "";
+
+                if (passInput.value.length < 6) {
+                    event.preventDefault();
+                    alertBox.textContent = "Password must be at least 6 characters.";
+                    alertBox.classList.remove("d-none");
+                    return;
+                }
+
+                if (passInput.value !== confirmInput.value) {
+                    event.preventDefault();
+                    alertBox.textContent = "Password and confirmation do not match.";
+                    alertBox.classList.remove("d-none");
+                }
+            });
+        }
+    })();
+</script>
+</body>
+</html>

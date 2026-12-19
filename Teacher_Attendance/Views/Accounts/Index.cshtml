@@ -1,0 +1,306 @@
+﻿@using System.Globalization
+@model IEnumerable<Teacher_Attendance.Models.Entities.UserAccount>
+
+@{
+ViewData["Title"] = "User Accounts";
+var items = Model?.ToList() ?? new List<Teacher_Attendance.Models.Entities.UserAccount>();
+var isAdmin = User.IsInRole("ADMIN");
+}
+
+<style>
+    .acc-surface {
+        background: var(--bg-card);
+        border: 1px solid var(--border-soft);
+        border-radius: 22px;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+        padding: 24px;
+    }
+
+    .acc-header {
+        margin-bottom: 20px;
+    }
+
+    .acc-title {
+        font-size: 20px;
+        font-weight: 800;
+        color: var(--text-main);
+        margin: 0;
+    }
+
+    .acc-subtitle {
+        font-size: 13.5px;
+        color: var(--text-muted);
+        margin: 4px 0 0;
+    }
+
+    .acc-table-wrap {
+        border: 1px solid var(--border-soft);
+        border-radius: 18px;
+        overflow: hidden;
+        background: var(--bg-card);
+    }
+
+    .acc-table {
+        min-width: 860px;
+        margin-bottom: 0;
+    }
+
+    .acc-table thead th {
+        background: var(--bg-soft);
+        color: var(--text-muted);
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        padding: 14px 16px;
+        white-space: nowrap;
+        border-bottom: 1px solid var(--border-soft);
+    }
+
+    .acc-table tbody td {
+        padding: 15px 16px;
+        color: var(--text-main);
+        font-size: 14px;
+        border-bottom: 1px solid var(--border-soft);
+        vertical-align: middle;
+    }
+
+    .acc-table tbody tr:hover {
+        background: var(--bg-soft);
+    }
+
+    .acc-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    .acc-id {
+        font-weight: 800;
+        color: var(--text-main);
+    }
+
+    .acc-avatar {
+        width: 42px;
+        height: 42px;
+        border-radius: 999px;
+        object-fit: cover;
+        border: 1.5px solid var(--border-soft);
+        background: var(--bg-soft);
+    }
+
+    .acc-role-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 5px 14px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .acc-role-badge.role-admin {
+        background: #06b6d4;
+        color: #ffffff;
+    }
+
+    .acc-role-badge.role-teacher,
+    .acc-role-badge.role-hr {
+        background: #0ea5e9;
+        color: #ffffff;
+    }
+
+    .acc-status-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 5px 14px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .acc-status-badge.status-active {
+        background: rgba(22, 163, 74, 0.14);
+        color: #15803d;
+        border: 1px solid rgba(22, 163, 74, 0.28);
+    }
+
+    .acc-status-badge.status-inactive {
+        background: rgba(220, 38, 38, 0.14);
+        color: #dc2626;
+        border: 1px solid rgba(220, 38, 38, 0.28);
+    }
+
+    html[data-theme="dark"] .acc-status-badge.status-active {
+        color: #4ade80;
+    }
+
+    html[data-theme="dark"] .acc-status-badge.status-inactive {
+        color: #f87171;
+    }
+
+    .acc-action-group {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        flex-wrap: nowrap;
+        gap: 8px;
+    }
+
+    .acc-btn-edit,
+    .acc-btn-delete {
+        height: 36px;
+        min-height: 36px;
+        padding: 0 14px;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: var(--bg-card);
+        white-space: nowrap;
+        transition: all 0.16s ease;
+    }
+
+    .acc-btn-edit {
+        color: #2563eb;
+        border: 1px solid rgba(37, 99, 235, 0.36);
+    }
+
+    html[data-theme="dark"] .acc-btn-edit {
+        color: #e879f9;
+        border-color: rgba(232, 121, 249, 0.36);
+    }
+
+    .acc-btn-edit:hover {
+        background: rgba(37, 99, 235, 0.08);
+        border-color: #2563eb;
+    }
+
+    html[data-theme="dark"] .acc-btn-edit:hover {
+        background: rgba(232, 121, 249, 0.14);
+        border-color: #e879f9;
+    }
+
+    .acc-btn-delete {
+        color: #dc2626;
+        border: 1px solid rgba(220, 38, 38, 0.36);
+    }
+
+    html[data-theme="dark"] .acc-btn-delete {
+        color: #f87171;
+        border-color: rgba(248, 113, 113, 0.36);
+    }
+
+    .acc-btn-delete:hover {
+        background: rgba(220, 38, 38, 0.08);
+        border-color: #dc2626;
+    }
+</style>
+
+<section class="acc-surface">
+    <div class="acc-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2 class="acc-title">User Accounts</h2>
+            <p class="acc-subtitle">Manage all system accounts and roles</p>
+        </div>
+    </div>
+
+    <div class="table-responsive acc-table-wrap">
+        <table class="table align-middle acc-table">
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Photo</th>
+                <th>Username</th>
+                <th>Full Name</th>
+                <th>Role</th>
+                <th>Status</th>
+                @if (isAdmin)
+                {
+                <th class="text-end">Actions</th>
+                }
+            </tr>
+            </thead>
+            <tbody>
+            @if (items.Count == 0)
+            {
+            <tr>
+                <td colspan="@(isAdmin ? 7 : 6)" class="text-center py-5" style="color: var(--text-muted);">
+                    No user accounts found.
+                </td>
+            </tr>
+            }
+            else
+            {
+            @foreach (var u in items)
+            {
+            var role = (u.Role ?? "TEACHER").ToUpperInvariant();
+            var isActive = u.IsActive == 1;
+            var roleCss = role == "ADMIN" ? "role-admin" : (role == "HR" ? "role-hr" : "role-teacher");
+            var statusCss = isActive ? "status-active" : "status-inactive";
+            var statusText = isActive ? "ACTIVE" : "INACTIVE";
+
+            <tr>
+                <td><span class="acc-id">#@u.UserId</span></td>
+                <td>
+                    @if (!string.IsNullOrWhiteSpace(u.PhotoPath))
+                    {
+                    <img src="@u.PhotoPath" alt="@u.FullName" class="acc-avatar" />
+                    }
+                    else
+                    {
+                    <div class="acc-avatar d-inline-flex align-items-center justify-content-center" style="color: #f59e0b;">
+                        <i class="bi bi-person-fill fs-5"></i>
+                    </div>
+                    }
+                </td>
+                <td class="fw-bold">@u.Username</td>
+                <td>@u.FullName</td>
+                <td>
+                    <span class="acc-role-badge @roleCss">@role</span>
+                </td>
+                <td>
+                    <span class="acc-status-badge @statusCss">@statusText</span>
+                </td>
+                @if (isAdmin)
+                {
+                <td class="text-end">
+                    <div class="acc-action-group">
+                        <a asp-controller="Accounts"
+                           asp-action="Edit"
+                           asp-route-id="@u.UserId"
+                           class="btn acc-btn-edit">
+                            <i class="bi bi-pencil-square"></i>
+                            Edit
+                        </a>
+
+                        <form asp-controller="Accounts"
+                              asp-action="DeleteUser"
+                              method="post"
+                              class="d-inline"
+                              onsubmit="return confirm('តើអ្នកប្រាកដជាចង់លុបគណនី @u.Username មែនទេ?');">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="userId" value="@u.UserId" />
+                            <button type="submit" class="btn acc-btn-delete">
+                                <i class="bi bi-trash3"></i>
+                                Delete
+                            </button>
+                        </form>
+                    </div>
+                </td>
+                }
+            </tr>
+            }
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
