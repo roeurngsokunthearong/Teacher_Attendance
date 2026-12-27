@@ -10,43 +10,33 @@ public class Teacher
     [Column("TEACHER_ID")]
     public int TeacherId { get; set; }
 
-    [Required]
-    [StringLength(20)]
     [Column("TEACHER_CODE")]
     public string TeacherCode { get; set; } = string.Empty;
 
-    [Required]
-    [StringLength(120)]
     [Column("FULL_NAME")]
     public string FullName { get; set; } = string.Empty;
 
-    [Required]
-    [StringLength(100)]
+    [Column("GMAIL")]
+    public string? Gmail { get; set; }
+
     [Column("DEPARTMENT")]
-    public string Department { get; set; } = string.Empty;
+    public string? Department { get; set; }
 
-    [Required]
-    [StringLength(30)]
     [Column("SHIFT_NAME")]
-    public string ShiftName { get; set; } = "Evening";
+    public string? ShiftName { get; set; }
 
-    [StringLength(30)]
     [Column("PHONE")]
     public string? Phone { get; set; }
 
     [Column("PHOTO_BLOB")]
     public byte[]? PhotoBlob { get; set; }
 
-    [StringLength(100)]
     [Column("PHOTO_MIME_TYPE")]
     public string? PhotoMimeType { get; set; }
 
     [Column("HIRE_YEAR")]
-    public int HireYear { get; set; } = DateTime.Today.Year;
+    public int? HireYear { get; set; }
 
     [Column("STATUS")]
-    public string Status { get; set; } = "ACTIVE";
-
-    public ICollection<AttendanceRecord> AttendanceRecords { get; set; } = new List<AttendanceRecord>();
-    public ICollection<LeaveRequest> LeaveRequests { get; set; } = new List<LeaveRequest>();
+    public string? Status { get; set; }
 }

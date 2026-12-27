@@ -1,0 +1,471 @@
+﻿@using Teacher_Attendance.Models
+@using Teacher_Attendance.Models.Entities
+@model IEnumerable<Teacher>
+
+@{
+    ViewData["Title"] = "Schedules & Shifts";
+
+    var isAdmin = User.IsInRole("ADMIN");
+    var selectedShift = ViewBag.SelectedShift as string ?? "All";
+    var searchTerm = ViewBag.SearchTerm as string ?? string.Empty;
+    var totalCount = ViewBag.TotalCount is int tc ? tc : 0;
+    var morningCount = ViewBag.MorningCount is int mc ? mc : 0;
+    var afternoonCount = ViewBag.AfternoonCount is int ac ? ac : 0;
+    var schedulesMap = ViewBag.SchedulesMap as Dictionary<int, TeacherSchedule> ?? new Dictionary<int, TeacherSchedule>();
+
+    var list = Model.ToList();
+}
+
+<style>
+    .sch-shell {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+    }
+
+    .sch-muted {
+        color: var(--text-muted, #64748b);
+    }
+
+    .sch-hero,
+    .sch-kpi,
+    .sch-panel {
+        border-radius: 22px;
+        border: 1px solid var(--border-soft, #e9d5ff);
+        background: var(--bg-card, #ffffff);
+        box-shadow: 0 10px 26px rgba(15, 23, 42, 0.04);
+    }
+
+    .sch-hero {
+        border-radius: 24px;
+        padding: 22px 24px;
+        background:
+            radial-gradient(circle at 92% 18%, rgba(168, 85, 247, 0.22), transparent 45%),
+            radial-gradient(circle at 12% 90%, rgba(232, 121, 249, 0.14), transparent 42%),
+            var(--bg-card, #ffffff);
+        box-shadow: 0 14px 32px rgba(88, 28, 135, 0.06);
+    }
+
+    .sch-kpi {
+        padding: 16px 20px;
+    }
+
+    .sch-kpi-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(147, 51, 234, 0.14);
+        color: #7e22ce;
+        font-size: 17px;
+    }
+
+    .sch-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        background: rgba(147, 51, 234, 0.14);
+        color: #7e22ce;
+        border: 1px solid rgba(147, 51, 234, 0.28);
+    }
+
+    .sch-panel {
+        padding: 20px 22px;
+    }
+
+    .sch-control {
+        min-height: 38px;
+        border-radius: 12px;
+        border: 1px solid var(--border-soft, #e9d5ff);
+        background: var(--bg-soft, #faf5ff);
+        color: var(--text-main, #1e1b4b);
+        padding: 7px 12px;
+        font-size: 13px;
+    }
+
+    .sch-control:focus {
+        outline: none;
+        border-color: #a855f7;
+        box-shadow: 0 0 0 0.2rem rgba(168, 85, 247, 0.16);
+    }
+
+    .sch-table {
+        --bs-table-bg: transparent;
+        --bs-table-color: var(--text-main, #1e1b4b);
+        --bs-table-hover-bg: rgba(168, 85, 247, 0.05);
+        --bs-table-hover-color: var(--text-main, #1e1b4b);
+        --bs-table-border-color: var(--border-soft, #e9d5ff);
+        margin-bottom: 0;
+    }
+
+    .sch-table thead th {
+        background: transparent;
+        color: var(--text-muted, #64748b);
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        padding: 12px 14px;
+        white-space: nowrap;
+        border-bottom: 1px solid var(--border-soft, #e9d5ff);
+    }
+
+    .sch-table tbody td {
+        padding: 13px 14px;
+        vertical-align: middle;
+        border-bottom: 1px solid var(--border-soft, #e9d5ff);
+    }
+
+    .sch-avatar {
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 12px;
+        color: #ffffff;
+        background: linear-gradient(135deg, #8b5cf6 0%, #a855f7 100%);
+        flex-shrink: 0;
+    }
+
+    .sch-status-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        background: rgba(16, 185, 129, 0.14);
+        color: #059669;
+    }
+
+    .sch-btn-schedule {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 13px;
+        border-radius: 9px;
+        border: none;
+        background: #2563eb;
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .sch-btn-schedule:hover {
+        background: #1d4ed8;
+        color: #ffffff;
+    }
+
+    .sch-btn-shift {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        border-radius: 9px;
+        border: 1px solid var(--border-soft, #e9d5ff);
+        background: var(--bg-soft, #faf5ff);
+        color: var(--text-main, #1e1b4b);
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .sch-btn-shift:hover {
+        border-color: #a855f7;
+        color: #7e22ce;
+    }
+
+    :is(html[data-theme="dark"], html[data-bs-theme="dark"]) :is(.sch-hero, .sch-kpi, .sch-panel) {
+        background: #1b1429;
+        border-color: #3f2f63;
+        color: #f3e8ff;
+        box-shadow: 0 16px 34px rgba(0, 0, 0, 0.35);
+    }
+
+    :is(html[data-theme="dark"], html[data-bs-theme="dark"]) .sch-kpi-icon,
+    :is(html[data-theme="dark"], html[data-bs-theme="dark"]) .sch-chip {
+        background: rgba(168, 85, 247, 0.22);
+        color: #e9d5ff;
+        border-color: rgba(196, 181, 253, 0.35);
+    }
+
+    :is(html[data-theme="dark"], html[data-bs-theme="dark"]) :is(.sch-control, .sch-btn-shift) {
+        background: #241a38;
+        border-color: #4c3a75;
+        color: #f3e8ff;
+    }
+
+    :is(html[data-theme="dark"], html[data-bs-theme="dark"]) .sch-table {
+        --bs-table-color: #f3e8ff;
+        --bs-table-hover-bg: rgba(168, 85, 247, 0.14);
+        --bs-table-hover-color: #f3e8ff;
+        --bs-table-border-color: #3f2f63;
+    }
+
+    :is(html[data-theme="dark"], html[data-bs-theme="dark"]) .sch-status-pill {
+        background: rgba(16, 185, 129, 0.2);
+        color: #6ee7b7;
+    }
+</style>
+
+<div class="sch-shell">
+    @if (TempData["Success"] is string okMsg)
+    {
+        <div class="alert alert-success rounded-4 mb-0">@okMsg</div>
+    }
+    @if (TempData["Error"] is string errMsg)
+    {
+        <div class="alert alert-danger rounded-4 mb-0">@errMsg</div>
+    }
+
+    <!-- HEADER -->
+    <section class="sch-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+                <span class="sch-chip"><i class="bi bi-clock"></i> 2 Shifts Active</span>
+                <span class="sch-chip"><i class="bi bi-sun"></i> 07:30–11:30 &bull; 01:30–05:30</span>
+            </div>
+            <h2 class="h4 fw-bold mb-1">Schedules &amp; Shifts</h2>
+            <div class="small sch-muted">បែងចែកវេនបង្រៀន (Morning / Afternoon) និងម៉ោងចូលសម្រាប់ធៀបពេលយឺត</div>
+        </div>
+
+        <form method="get" asp-action="Index" class="d-flex flex-wrap align-items-center gap-2">
+            <select name="shift" class="sch-control" style="width:150px;">
+                <option value="All" selected="@(selectedShift == "All")">All Shifts</option>
+                <option value="Morning" selected="@(selectedShift == "Morning")">Morning</option>
+                <option value="Afternoon" selected="@(selectedShift == "Afternoon")">Afternoon</option>
+            </select>
+            <input id="schServerSearch" type="search" name="search" value="@searchTerm" class="sch-control" style="width:200px;" placeholder="Search code, name..." />
+            <button type="submit" class="btn-portal-primary">
+                <i class="bi bi-funnel"></i> Filter
+            </button>
+        </form>
+    </section>
+
+    <!-- KPI ROW -->
+    <section class="row g-3">
+        <div class="col-md-4">
+            <div class="sch-kpi d-flex justify-content-between align-items-center h-100">
+                <div>
+                    <div class="small sch-muted fw-semibold">Scheduled Teachers</div>
+                    <div class="fs-3 fw-bold mt-1">@totalCount</div>
+                </div>
+                <span class="sch-kpi-icon"><i class="bi bi-people"></i></span>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="sch-kpi d-flex justify-content-between align-items-center h-100">
+                <div>
+                    <div class="small sch-muted fw-semibold">Morning Shift (07:30–11:30)</div>
+                    <div class="fs-3 fw-bold mt-1 text-primary">@morningCount</div>
+                </div>
+                <span class="sch-kpi-icon"><i class="bi bi-sunrise"></i></span>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="sch-kpi d-flex justify-content-between align-items-center h-100">
+                <div>
+                    <div class="small sch-muted fw-semibold">Afternoon Shift (01:30–05:30)</div>
+                    <div class="fs-3 fw-bold mt-1 text-warning">@afternoonCount</div>
+                </div>
+                <span class="sch-kpi-icon"><i class="bi bi-sunset"></i></span>
+            </div>
+        </div>
+    </section>
+
+    <!-- EXPORT-STYLE TABLE -->
+    <section class="sch-panel">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h3 class="h6 fw-bold mb-0">Teacher Schedules List (@selectedShift)</h3>
+                <div class="small sch-muted">Teaching days, building &amp; room assignments</div>
+            </div>
+            <input id="schQuickFilter" type="search" class="sch-control" style="width:230px;" placeholder="Filter teacher..." />
+        </div>
+
+        <div class="table-responsive">
+            <table id="schTable" class="table table-hover align-middle sch-table">
+                <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Full Name</th>
+                    <th>Department</th>
+                    <th>Shift</th>
+                    <th>Schedule</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                @if (list.Count == 0)
+                {
+                    <tr data-empty-row="true">
+                        <td colspan="7" class="text-center py-4 sch-muted">No teachers match your filter.</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var t in list)
+                    {
+                        schedulesMap.TryGetValue(t.TeacherId, out var sched);
+                        var initial = string.IsNullOrWhiteSpace(t.FullName)
+                            ? "T"
+                            : t.FullName.Trim()[..1].ToUpperInvariant();
+
+                        var daysText = string.IsNullOrWhiteSpace(sched?.TeachingDays) ? "Mon–Fri" : sched.TeachingDays;
+                        var bldgText = string.IsNullOrWhiteSpace(sched?.Building) ? "-" : $"Bldg {sched.Building}";
+                        var roomText = string.IsNullOrWhiteSpace(sched?.Room) ? "-" : $"Rm {sched.Room}";
+
+                        <tr data-sch-row="true">
+                            <td class="fw-bold">@t.TeacherCode</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="sch-avatar">@initial</span>
+                                    <span class="fw-semibold">@t.FullName</span>
+                                </div>
+                            </td>
+                            <td class="sch-muted">@(string.IsNullOrWhiteSpace(t.Department) ? "-" : t.Department)</td>
+                            <td class="fw-semibold">@t.ShiftName</td>
+                            <td class="small sch-muted">@daysText &bull; @bldgText &bull; @roomText</td>
+                            <td><span class="sch-status-pill">@t.Status</span></td>
+                            <td class="text-end text-nowrap">
+                                @if (isAdmin)
+                                {
+                                    <button type="button" class="sch-btn-shift me-1"
+                                            data-bs-toggle="modal" data-bs-target="#shiftModal-@t.TeacherId">
+                                        <i class="bi bi-arrow-left-right"></i> Shift
+                                    </button>
+                                }
+                                <button type="button" class="sch-btn-schedule"
+                                        data-bs-toggle="modal" data-bs-target="#scheduleModal-@t.TeacherId">
+                                    <i class="bi bi-calendar3"></i> @(isAdmin ? "Schedule" : "View")
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                    <tr id="schNoMatchRow" class="d-none">
+                        <td colspan="7" class="text-center py-4 sch-muted">No matching teachers in current view.</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+@foreach (var t in list)
+{
+    schedulesMap.TryGetValue(t.TeacherId, out var sched);
+
+    if (isAdmin)
+    {
+        <div class="modal fade" id="shiftModal-@t.TeacherId" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content rounded-4">
+                    <form asp-action="ChangeShift" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="teacherId" value="@t.TeacherId" />
+                        <div class="modal-header">
+                            <h5 class="modal-title">Change Shift — @t.FullName (@t.TeacherCode)</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <label class="form-label">Shift</label>
+                            <select name="shiftName" class="form-select">
+                                <option value="Morning" selected="@(t.ShiftName == "Morning")">Morning (07:30 AM – 11:30 AM)</option>
+                                <option value="Afternoon" selected="@(t.ShiftName == "Afternoon")">Afternoon (01:30 PM – 05:30 PM)</option>
+                            </select>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary rounded-pill" data-bs-dismiss="modal">Close</button>
+                            <button type="submit" class="btn btn-primary rounded-pill">Save Shift</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="modal fade" id="scheduleModal-@t.TeacherId" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4">
+                <form asp-action="UpdateSchedule" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="teacherId" value="@t.TeacherId" />
+                    <div class="modal-header">
+                        <h5 class="modal-title">Schedule — @t.FullName (@t.TeacherCode)</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body d-flex flex-column gap-3">
+                        <div>
+                            <label class="form-label">Teaching Days</label>
+                            <input type="text" name="teachingDays" value="@sched?.TeachingDays" class="form-control"
+                                   placeholder="Mon–Fri" readonly="@(!isAdmin)" />
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label">Building</label>
+                                <input type="text" name="building" value="@sched?.Building" class="form-control"
+                                       placeholder="A" readonly="@(!isAdmin)" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Room</label>
+                                <input type="text" name="room" value="@sched?.Room" class="form-control"
+                                       placeholder="204" readonly="@(!isAdmin)" />
+                            </div>
+                        </div>
+                        <div>
+                            <label class="form-label">Notes</label>
+                            <textarea name="notes" rows="3" class="form-control" readonly="@(!isAdmin)">@sched?.Notes</textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary rounded-pill" data-bs-dismiss="modal">Close</button>
+                        @if (isAdmin)
+                        {
+                            <button type="submit" class="btn btn-primary rounded-pill">Save Schedule</button>
+                        }
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+<script>
+    (() => {
+        const input = document.getElementById("schQuickFilter");
+        const rows = Array.from(document.querySelectorAll("#schTable tbody tr[data-sch-row='true']"));
+        const noMatchRow = document.getElementById("schNoMatchRow");
+        if (!(input instanceof HTMLInputElement) || rows.length === 0) {
+            return;
+        }
+
+        input.addEventListener("input", () => {
+            const q = input.value.trim().toLowerCase();
+            let visible = 0;
+
+            for (const tr of rows) {
+                const text = (tr.textContent || "").toLowerCase();
+                const match = !q || text.includes(q);
+                tr.style.display = match ? "" : "none";
+                if (match) visible++;
+            }
+
+            if (noMatchRow instanceof HTMLElement) {
+                noMatchRow.classList.toggle("d-none", visible > 0);
+            }
+        });
+    })();
+</script>
+}

@@ -4,21 +4,31 @@ using Microsoft.EntityFrameworkCore;
 using Teacher_Attendance.Models;
 using Teacher_Attendance.Models.Entities;
 using Teacher_Attendance.Models.ViewModels;
+using Teacher_Attendance.Services;
 
 namespace Teacher_Attendance.Controllers;
 
 [Authorize]
-public class DepartmentsController(AttendanceDbContext context) : Controller
+public class DepartmentsController(
+    AttendanceDbContext context,
+    IAuditLogger? auditLogger = null) : Controller
 {
     public async Task<IActionResult> Index()
     {
         var departments = await context.Departments
+            .AsNoTracking()
             .OrderBy(d => d.DeptName)
             .ToListAsync();
 
-        var teachers = await context.Teachers.ToListAsync();
-        ViewBag.PendingLeavesCount = await context.LeaveRequests.CountAsync(l => l.ApprovalStatus == "PENDING");
+        var teachers = await context.Teachers
+            .AsNoTracking()
+            .ToListAsync();
 
+        var pendingLeavesCount = await context.LeaveRequests
+            .AsNoTracking()
+            .CountAsync(l => l.ApprovalStatus == "PENDING");
+
+        ViewBag.PendingLeavesCount = pendingLeavesCount;
         ViewBag.DepartmentList = departments;
         ViewBag.TeacherCountsByDept = teachers
             .Where(t => !string.IsNullOrWhiteSpace(t.Department))
@@ -28,7 +38,7 @@ public class DepartmentsController(AttendanceDbContext context) : Controller
         return View(new DashboardViewModel
         {
             Teachers = teachers,
-            PendingLeavesCount = (int)ViewBag.PendingLeavesCount
+            PendingLeavesCount = pendingLeavesCount
         });
     }
 
@@ -49,7 +59,7 @@ public class DepartmentsController(AttendanceDbContext context) : Controller
         try
         {
             var exists = await context.Departments
-                .AnyAsync(d => d.DeptName.ToLower() == cleanName.ToLower());
+                .AnyAsync(d => d.DeptName.ToLower() == cleanName.ToLowerInvariant());
 
             if (exists)
             {
@@ -57,13 +67,24 @@ public class DepartmentsController(AttendanceDbContext context) : Controller
                 return RedirectToAction(nameof(Index));
             }
 
-            context.Departments.Add(new Department
+            var dept = new Department
             {
                 DeptName = cleanName,
                 Building = cleanBuilding
-            });
+            };
 
+            context.Departments.Add(dept);
             await context.SaveChangesAsync();
+
+            if (auditLogger is not null)
+            {
+                await auditLogger.LogAsync(
+                    entityName: "Departments",
+                    entityId: dept.DeptId.ToString(),
+                    actionType: "CREATE_DEPARTMENT",
+                    newValue: $"Name={cleanName}, Building={cleanBuilding}");
+            }
+
             TempData["Success"] = $"Added department '{cleanName}'.";
         }
         catch (Exception ex)
@@ -93,17 +114,21 @@ public class DepartmentsController(AttendanceDbContext context) : Controller
         }
 
         var cleanName = deptName.Trim();
+        var cleanBuilding = string.IsNullOrWhiteSpace(building) ? "Academic Campus" : building.Trim();
         var oldName = dept.DeptName;
+        var oldBuilding = dept.Building;
 
         dept.DeptName = cleanName;
-        dept.Building = string.IsNullOrWhiteSpace(building) ? "Academic Campus" : building.Trim();
+        dept.Building = cleanBuilding;
 
+        var affectedCount = 0;
         if (!string.Equals(oldName, cleanName, StringComparison.Ordinal))
         {
             var affectedTeachers = await context.Teachers
-                .Where(t => t.Department != null && t.Department.Trim().ToLower() == oldName.Trim().ToLower())
+                .Where(t => t.Department != null && t.Department.Trim().ToLower() == oldName.Trim().ToLowerInvariant())
                 .ToListAsync();
 
+            affectedCount = affectedTeachers.Count;
             foreach (var t in affectedTeachers)
             {
                 t.Department = cleanName;
@@ -111,6 +136,17 @@ public class DepartmentsController(AttendanceDbContext context) : Controller
         }
 
         await context.SaveChangesAsync();
+
+        if (auditLogger is not null)
+        {
+            await auditLogger.LogAsync(
+                entityName: "Departments",
+                entityId: dept.DeptId.ToString(),
+                actionType: "EDIT_DEPARTMENT",
+                oldValue: $"Name={oldName}, Building={oldBuilding}",
+                newValue: $"Name={cleanName}, Building={cleanBuilding}, TeachersUpdated={affectedCount}");
+        }
+
         TempData["Success"] = $"Updated department '{dept.DeptName}'.";
         return RedirectToAction(nameof(Index));
     }
@@ -128,7 +164,7 @@ public class DepartmentsController(AttendanceDbContext context) : Controller
         }
 
         var hasTeachers = await context.Teachers
-            .AnyAsync(t => t.Department != null && t.Department.Trim().ToLower() == dept.DeptName.Trim().ToLower());
+            .AnyAsync(t => t.Department != null && t.Department.Trim().ToLower() == dept.DeptName.Trim().ToLowerInvariant());
 
         if (hasTeachers)
         {
@@ -136,10 +172,22 @@ public class DepartmentsController(AttendanceDbContext context) : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        var deptName = dept.DeptName;
+        var building = dept.Building;
+
         context.Departments.Remove(dept);
         await context.SaveChangesAsync();
 
-        TempData["Success"] = $"Deleted department '{dept.DeptName}'.";
+        if (auditLogger is not null)
+        {
+            await auditLogger.LogAsync(
+                entityName: "Departments",
+                entityId: deptId.ToString(),
+                actionType: "DELETE_DEPARTMENT",
+                oldValue: $"Name={deptName}, Building={building}");
+        }
+
+        TempData["Success"] = $"Deleted department '{deptName}'.";
         return RedirectToAction(nameof(Index));
     }
 }

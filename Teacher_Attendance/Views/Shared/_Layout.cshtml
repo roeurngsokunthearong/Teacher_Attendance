@@ -134,7 +134,7 @@
         .portal-promo {
             margin-top: 18px;
             border-radius: 20px;
-            padding: 16px;
+            padding: 12px;
             background: var(--bg-card);
             border: 1px solid var(--border-soft);
         }
@@ -202,6 +202,20 @@
             align-items: center;
             justify-content: center;
             cursor: pointer;
+        }
+
+        .bell-badge {
+            background: linear-gradient(135deg, #ec4899 0%, #9333ea 100%);
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 800;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 5px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(147, 51, 234, 0.35);
         }
 
         /* RIGHT PANEL */
@@ -282,8 +296,9 @@ var userName = User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSp
 ? User.Identity.Name
 : "Mariya";
 var userRole = User.FindFirst(ClaimTypes.Role)?.Value ?? "Admin";
-var isAdmin = User.IsInRole("ADMIN");
+var isAdmin = User.IsInRole("ADMIN") || User.IsInRole("Admin");
 var userInitial = !string.IsNullOrWhiteSpace(userName) ? userName[..1].ToUpperInvariant() : "M";
+var pendingLeavesCount = Convert.ToInt32(ViewBag.PendingLeavesCount ?? 0, CultureInfo.InvariantCulture);
 }
 
 <div class="portal-shell @(isDashboard ? "" : "portal-shell-wide")">
@@ -316,12 +331,30 @@ var userInitial = !string.IsNullOrWhiteSpace(userName) ? userName[..1].ToUpperIn
                 <a asp-controller="LeaveRequests" asp-action="Index"
                    class="portal-link @(currentController == "LeaveRequests" ? "portal-link-active" : "")">
                     <span><i class="bi bi-inbox me-2"></i>Leave Requests</span>
-                    <span class="badge rounded-pill bg-light text-dark">@(ViewBag.PendingLeavesCount ?? 0)</span>
+                    @if (pendingLeavesCount > 0)
+                    {
+                    <span class="badge rounded-pill bg-light text-dark">@pendingLeavesCount</span>
+                    }
                 </a>
                 <a asp-controller="Departments" asp-action="Index"
                    class="portal-link @(currentController == "Departments" ? "portal-link-active" : "")">
                     <span><i class="bi bi-building me-2"></i>Departments</span>
                 </a>
+                <a asp-controller="Schedules" asp-action="Index"
+                   class="portal-link @(currentController == "Schedules" ? "portal-link-active" : "")">
+                    <span><i class="bi bi-calendar-week me-2"></i>Schedules / Shifts</span>
+                </a>
+                <a asp-controller="AttendanceReport" asp-action="Index"
+                   class="portal-link @(currentController == "AttendanceReport" ? "portal-link-active" : "")">
+                    <span><i class="bi bi-file-earmark-spreadsheet me-2"></i>Reports / Exports</span>
+                </a>
+                @if (isAdmin || User.Identity?.IsAuthenticated != true)
+                {
+                <a asp-controller="AuditLogs" asp-action="Index"
+                   class="portal-link @(currentController == "AuditLogs" ? "portal-link-active" : "")">
+                    <span><i class="bi bi-shield-check me-2"></i>Audit Logs</span>
+                </a>
+                }
                 <a asp-controller="Accounts" asp-action="Index"
                    class="portal-link @(currentController == "Accounts" ? "portal-link-active" : "")">
                     <span><i class="bi bi-gear me-2"></i>@(isAdmin ? "Accounts" : "Setting")</span>
@@ -330,12 +363,9 @@ var userInitial = !string.IsNullOrWhiteSpace(userName) ? userName[..1].ToUpperIn
         </div>
 
         <div class="portal-promo">
-            <div class="fw-bold small mb-1">Oracle DB Live</div>
-            <!-- ReSharper disable once Spelling -->
-            <div class="small mb-2" style="color: #6b7280;">TeacherAttendance &bull; FREEPDB1</div>
-            <form asp-controller="Accounts" asp-action="Logout" method="post">
+            <form asp-controller="Accounts" asp-action="Logout" method="post" class="m-0">
                 @Html.AntiForgeryToken()
-                <button type="submit" class="btn btn-sm btn-portal-primary w-100 justify-content-center">
+                <button type="submit" class="btn btn-sm btn-portal-primary w-100 justify-content-center py-2">
                     <i class="bi bi-box-arrow-right"></i> Logout
                 </button>
             </form>
@@ -354,8 +384,18 @@ var userInitial = !string.IsNullOrWhiteSpace(userName) ? userName[..1].ToUpperIn
                 <button type="button" id="themeToggleBtn" class="btn-portal-icon" title="Switch Light / Dark Theme" aria-label="Switch theme">
                     <i id="themeToggleIcon" class="bi bi-moon-stars"></i>
                 </button>
-                <a asp-controller="LeaveRequests" asp-action="Index" class="btn-portal-icon" title="Leave Requests">
+                <a asp-controller="LeaveRequests"
+                   asp-action="Index"
+                   class="btn-portal-icon position-relative"
+                   title="Pending Leave Requests (@pendingLeavesCount)"
+                   aria-label="Pending Leave Requests">
                     <i class="bi bi-bell"></i>
+                    @if (pendingLeavesCount > 0)
+                    {
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bell-badge">
+                            @pendingLeavesCount
+                        </span>
+                    }
                 </a>
                 <a asp-controller="Attendance" asp-action="Logs" class="btn-portal-primary">
                     <i class="bi bi-plus-lg"></i> Check-In
@@ -401,7 +441,7 @@ var userInitial = !string.IsNullOrWhiteSpace(userName) ? userName[..1].ToUpperIn
         <div class="portal-card p-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <span class="fw-bold small">Schedule &amp; Shifts</span>
-                <a asp-controller="Attendance" asp-action="Logs" class="small text-decoration-none" style="color: #d946ef;">See all</a>
+                <a asp-controller="Schedules" asp-action="Index" class="small text-decoration-none" style="color: #d946ef;">See all</a>
             </div>
             <div class="d-flex flex-column gap-2">
                 <div class="portal-timeline-pill">

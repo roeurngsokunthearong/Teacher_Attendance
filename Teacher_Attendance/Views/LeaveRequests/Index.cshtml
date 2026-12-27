@@ -8,119 +8,122 @@
     var fromDate = ViewBag.FromDate as string ?? todayStr;
     var toDate = ViewBag.ToDate as string ?? todayStr;
     var selectedStatus = (ViewBag.SelectedStatus as string ?? "ALL").ToUpperInvariant();
+    var searchQuery = ViewBag.SearchQuery as string ?? string.Empty;
 
     var isAdmin = User.IsInRole("ADMIN");
+    var successMsg = TempData["Success"] as string;
+    var errorMsg = TempData["Error"] as string;
+
+    var approvedStats = Model.LeaveRequests
+        .Where(l => string.Equals((l.ApprovalStatus ?? "").Trim(), "APPROVED", StringComparison.OrdinalIgnoreCase))
+        .GroupBy(l => l.TeacherId)
+        .ToDictionary(
+            g => g.Key,
+            g => (
+                Count: g.Count(),
+                Days: g.Sum(x => Math.Max(1, (x.EndDate.Date - x.StartDate.Date).Days + 1))
+            ));
 }
 
 <style>
     .leave-surface {
-        background: var(--bg-card);
-        border: 1px solid var(--border-soft);
+        background: var(--bg-card, #ffffff);
+        border: 1px solid var(--border-soft, #e9d5ff);
         border-radius: 22px;
         box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
-        padding: 24px;
+        padding: 22px;
+        color: var(--text-main, #1e1b4b);
     }
 
     .leave-filter-bar {
-        background: var(--bg-soft);
-        border: 1px solid var(--border-soft);
+        background: var(--bg-soft, #faf5ff);
+        border: 1px solid var(--border-soft, #e9d5ff);
         border-radius: 18px;
-        padding: 16px 18px;
-        margin-bottom: 20px;
+        padding: 14px 16px;
+        margin-bottom: 18px;
     }
 
     .leave-form-label {
-        color: var(--text-muted);
-        font-size: 11.5px;
+        color: var(--text-muted, #7e6b9c);
+        font-size: 11px;
         font-weight: 800;
         letter-spacing: 0.06em;
         text-transform: uppercase;
-        margin-bottom: 6px;
+        margin-bottom: 5px;
         display: block;
     }
 
     .leave-form-control {
-        min-height: 42px;
-        border-radius: 12px;
-        border: 1px solid var(--border-soft);
-        background: var(--bg-card);
-        color: var(--text-main);
-        padding: 8px 14px;
-        font-size: 14px;
+        min-height: 38px;
+        border-radius: 11px;
+        border: 1px solid var(--border-soft, #e9d5ff);
+        background: var(--bg-card, #ffffff);
+        color: var(--text-main, #2e1065);
+        padding: 6px 12px;
+        font-size: 13px;
         font-weight: 500;
-        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .leave-form-control::placeholder {
+        color: var(--text-muted, #94a3b8);
     }
 
     .leave-form-control:focus {
         border-color: #a855f7;
-        color: var(--text-main);
-        box-shadow: 0 0 0 0.2rem rgba(168, 85, 247, 0.16);
+        background: var(--bg-card, #ffffff);
+        color: var(--text-main, #ffffff);
+        box-shadow: 0 0 0 0.2rem rgba(168, 85, 247, 0.18);
     }
 
     .btn-today-pill {
-        min-height: 42px;
-        background: var(--bg-card);
+        min-height: 38px;
+        background: var(--bg-card, #ffffff);
         color: #9333ea;
         border: 1px solid rgba(147, 51, 234, 0.32);
         border-radius: 999px;
-        font-size: 13px;
+        font-size: 12.5px;
         font-weight: 700;
-        padding: 8px 16px;
+        padding: 6px 14px;
         display: inline-flex;
         align-items: center;
         gap: 6px;
         text-decoration: none;
-        transition: all 0.18s ease;
-    }
-
-    html[data-theme="dark"] .btn-today-pill {
-        color: #e879f9;
-        border-color: rgba(232, 121, 249, 0.35);
-    }
-
-    .btn-today-pill:hover {
-        background: rgba(147, 51, 234, 0.1);
-        color: #7e22ce;
+        white-space: nowrap;
     }
 
     .leave-table-wrap {
-        border: 1px solid var(--border-soft);
+        border: 1px solid var(--border-soft, #e9d5ff);
         border-radius: 18px;
         overflow: hidden;
-        background: var(--bg-card);
+        background: var(--bg-card, #ffffff);
     }
 
     .leave-table {
-        min-width: 920px;
+        --bs-table-bg: transparent;
+        --bs-table-color: var(--text-main, #1e1b4b);
+        --bs-table-border-color: var(--border-soft, #e9d5ff);
+        min-width: 980px;
         margin-bottom: 0;
     }
 
     .leave-table thead th {
-        background: var(--bg-soft);
-        color: var(--text-muted);
+        background: var(--bg-soft, #faf5ff);
+        color: var(--text-muted, #7e6b9c);
         font-size: 11px;
         font-weight: 800;
         text-transform: uppercase;
-        letter-spacing: 0.07em;
-        padding: 14px 16px;
+        letter-spacing: 0.06em;
+        padding: 12px 14px;
         white-space: nowrap;
-        border-bottom: 1px solid var(--border-soft);
+        border-bottom: 1px solid var(--border-soft, #e9d5ff);
     }
 
     .leave-table tbody td {
-        padding: 15px 16px;
-        color: var(--text-main);
-        font-size: 14px;
-        border-bottom: 1px solid var(--border-soft);
+        padding: 12px 14px;
+        color: var(--text-main, #1e1b4b);
+        font-size: 13.5px;
+        border-bottom: 1px solid var(--border-soft, #e9d5ff);
         vertical-align: middle;
-    }
-
-    .leave-table tbody tr:hover {
-        background: var(--bg-soft);
-    }
-
-    .leave-table tbody tr:last-child td {
-        border-bottom: none;
     }
 
     .leave-req-id {
@@ -128,34 +131,24 @@
         font-weight: 800;
     }
 
-    html[data-theme="dark"] .leave-req-id {
-        color: #e879f9;
-    }
-
-    .leave-teacher-name {
+    .leave-count-badge {
+        display: inline-block;
+        margin-top: 3px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
         font-weight: 700;
-        color: var(--text-main);
-    }
-
-    .leave-date-main {
-        font-weight: 700;
-        color: var(--text-main);
-        line-height: 1.25;
-    }
-
-    .leave-date-sub {
-        color: var(--text-muted);
-        font-size: 12px;
-        margin-top: 2px;
+        background: rgba(147, 51, 234, 0.14);
+        color: #7e22ce;
     }
 
     .leave-status {
         display: inline-flex;
         align-items: center;
-        gap: 7px;
-        padding: 6px 13px;
+        gap: 6px;
+        padding: 4px 11px;
         border-radius: 999px;
-        font-size: 12px;
+        font-size: 11.5px;
         font-weight: 800;
         white-space: nowrap;
     }
@@ -178,17 +171,12 @@
         border: 1px solid rgba(220, 38, 38, 0.32);
     }
 
-    html[data-theme="dark"] .leave-status.status-pending { color: #fbbf24; }
-    html[data-theme="dark"] .leave-status.status-approved { color: #4ade80; }
-    html[data-theme="dark"] .leave-status.status-rejected { color: #f87171; }
-
-    /* DEPARTMENT-MATCHED ACTION BUTTONS */
     .leave-action-group {
         display: inline-flex;
         align-items: center;
         justify-content: flex-end;
         flex-wrap: nowrap;
-        gap: 10px;
+        gap: 6px;
     }
 
     .leave-action-group form {
@@ -197,76 +185,27 @@
     }
 
     .leave-action-group .btn,
-    .btn-download,
-    .btn-neutral {
-        height: 40px;
-        min-height: 40px;
-        padding: 0 18px;
-        border-radius: 12px;
-        font-size: 13.5px;
+    .btn-download {
+        height: 32px;
+        min-height: 32px;
+        padding: 0 11px;
+        border-radius: 9px;
+        font-size: 12px;
         font-weight: 700;
         line-height: 1;
         white-space: nowrap;
-        flex-shrink: 0;
         display: inline-flex;
         align-items: center;
-        justify-content: center;
-        gap: 7px;
-        background: var(--bg-card);
-        transition: all 0.16s ease;
+        gap: 4px;
+        background: var(--bg-card, #ffffff);
+        text-decoration: none;
     }
 
-    .leave-action-group .btn-approve {
-        color: #15803d;
-        border: 1px solid rgba(22, 163, 74, 0.38);
-    }
-
-    .leave-action-group .btn-approve:hover {
-        background: #16a34a;
-        border-color: #16a34a;
-        color: #ffffff;
-    }
-
-    .leave-action-group .btn-reject {
-        color: #dc2626;
-        border: 1px solid rgba(220, 38, 38, 0.38);
-    }
-
-    .leave-action-group .btn-reject:hover {
-        background: #dc2626;
-        border-color: #dc2626;
-        color: #ffffff;
-    }
-
-    .leave-action-group .btn-edit-leave {
-        color: #9333ea;
-        border: 1px solid rgba(147, 51, 234, 0.32);
-    }
-
-    html[data-theme="dark"] .leave-action-group .btn-edit-leave {
-        color: #e879f9;
-        border-color: rgba(232, 121, 249, 0.36);
-    }
-
-    .leave-action-group .btn-edit-leave:hover:not(:disabled) {
-        background: rgba(147, 51, 234, 0.1);
-        border-color: #9333ea;
-    }
-
-    .leave-action-group .btn-delete-leave {
-        color: #dc2626;
-        border: 1px solid rgba(220, 38, 38, 0.32);
-    }
-
-    html[data-theme="dark"] .leave-action-group .btn-delete-leave {
-        color: #f87171;
-        border-color: rgba(248, 113, 113, 0.36);
-    }
-
-    .leave-action-group .btn-delete-leave:hover:not(:disabled) {
-        background: rgba(220, 38, 38, 0.1);
-        border-color: #dc2626;
-    }
+    .leave-action-group .btn-review { color: #6d28d9; border: 1px solid rgba(109, 40, 217, 0.35); }
+    .leave-action-group .btn-approve { color: #15803d; border: 1px solid rgba(22, 163, 74, 0.38); }
+    .leave-action-group .btn-reject { color: #dc2626; border: 1px solid rgba(220, 38, 38, 0.38); }
+    .leave-action-group .btn-edit-leave { color: #9333ea; border: 1px solid rgba(147, 51, 234, 0.32); }
+    .leave-action-group .btn-delete-leave { color: #dc2626; border: 1px solid rgba(220, 38, 38, 0.32); }
 
     .leave-action-group .btn:disabled,
     .leave-action-group .btn.is-locked {
@@ -275,42 +214,126 @@
         pointer-events: none;
     }
 
-    .btn-download {
-        height: 36px;
-        min-height: 36px;
-        padding: 0 14px;
-        color: #9333ea;
-        border: 1px solid rgba(147, 51, 234, 0.3);
+    .btn-cancel-purple {
+        background: rgba(147, 51, 234, 0.12);
+        color: #7e22ce;
+        border: 1px solid rgba(147, 51, 234, 0.35);
+        border-radius: 999px;
+        padding: 9px 22px;
+        font-size: 13.5px;
+        font-weight: 700;
+        transition: all 0.16s ease;
     }
 
-    .btn-neutral {
-        color: var(--text-main);
-        border: 1px solid var(--border-soft);
+    .btn-cancel-purple:hover {
+        background: rgba(147, 51, 234, 0.22);
+        color: #6b21a8;
     }
 
-    .leave-modal-content {
-        background: var(--bg-card);
-        color: var(--text-main);
-        border: 1px solid var(--border-soft);
-        border-radius: 20px;
-        overflow: hidden;
+    .btn-submit-purple {
+        background: linear-gradient(135deg, #a855f7, #7e22ce);
+        color: #ffffff;
+        border: none;
+        border-radius: 999px;
+        padding: 9px 26px;
+        font-size: 13.5px;
+        font-weight: 700;
+        box-shadow: 0 8px 20px rgba(126, 34, 206, 0.32);
+        transition: all 0.16s ease;
     }
 
-    .leave-modal-header,
-    .leave-modal-footer {
-        background: var(--bg-soft);
-        border-color: var(--border-soft);
+    .btn-submit-purple:hover {
+        opacity: 0.95;
+        color: #ffffff;
     }
 
-    @@media (max-width: 1200px) {
-        .leave-action-group {
-            flex-wrap: wrap;
-        }
+    .leave-preset-chip {
+        border: 1px solid rgba(147, 51, 234, 0.32);
+        background: var(--bg-soft, #faf5ff);
+        color: #7e22ce;
+        border-radius: 999px;
+        padding: 4px 11px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
     }
+
+    .leave-preset-chip.active,
+    .leave-preset-chip:hover {
+        background: #7e22ce;
+        color: #ffffff;
+        border-color: #7e22ce;
+    }
+
+    html[data-theme="dark"] .leave-surface,
+    html[data-theme="dark"] .leave-table-wrap,
+    html[data-theme="dark"] .modal-content {
+        background: #1b1429;
+        border-color: #3f2f63;
+        color: #f3e8ff;
+    }
+
+    html[data-theme="dark"] .leave-filter-bar,
+    html[data-theme="dark"] .leave-table thead th,
+    html[data-theme="dark"] .modal-header,
+    html[data-theme="dark"] .modal-footer {
+        background: #241a38;
+        border-color: #3f2f63;
+        color: #c4b5fd;
+    }
+
+    html[data-theme="dark"] .leave-form-control,
+    html[data-theme="dark"] .btn-today-pill,
+    html[data-theme="dark"] .leave-action-group .btn,
+    html[data-theme="dark"] .btn-download {
+        background: #171124;
+        border-color: #4c3a75;
+        color: #f3e8ff;
+    }
+
+    html[data-theme="dark"] .leave-form-control::placeholder {
+        color: #a78bfa;
+    }
+
+    html[data-theme="dark"] .leave-req-id { color: #e879f9; }
+    html[data-theme="dark"] .leave-count-badge {
+        background: rgba(168, 85, 247, 0.22);
+        color: #e9d5ff;
+    }
+    html[data-theme="dark"] .btn-cancel-purple {
+        background: rgba(168, 85, 247, 0.2);
+        color: #e9d5ff;
+        border-color: rgba(196, 181, 253, 0.4);
+    }
+    html[data-theme="dark"] .leave-preset-chip {
+        background: #241a38;
+        color: #e9d5ff;
+        border-color: #4c3a75;
+    }
+    html[data-theme="dark"] .leave-action-group .btn-review { color: #c4b5fd; border-color: rgba(196, 181, 253, 0.38); }
+    html[data-theme="dark"] .leave-action-group .btn-approve { color: #4ade80; border-color: rgba(74, 222, 128, 0.38); }
+    html[data-theme="dark"] .leave-action-group .btn-reject,
+    html[data-theme="dark"] .leave-action-group .btn-delete-leave { color: #f87171; border-color: rgba(248, 113, 113, 0.38); }
+    html[data-theme="dark"] .leave-action-group .btn-edit-leave { color: #e879f9; border-color: rgba(232, 121, 249, 0.38); }
 </style>
 
 <section class="leave-surface">
-    <div class="leave-filter-bar d-flex flex-wrap justify-content-between align-items-end gap-3">
+    @if (!string.IsNullOrWhiteSpace(successMsg))
+    {
+        <div class="alert alert-success alert-dismissible fade show mb-3" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>@successMsg
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(errorMsg))
+    {
+        <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@errorMsg
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <div class="leave-filter-bar d-flex flex-wrap justify-content-between align-items-end gap-2">
         <form id="leaveFilterForm"
               asp-controller="LeaveRequests"
               asp-action="Index"
@@ -318,28 +341,17 @@
               class="d-flex flex-wrap align-items-end gap-2">
             <div>
                 <label for="leaveFromDate" class="leave-form-label">From Date</label>
-                <input id="leaveFromDate"
-                       type="date"
-                       name="fromDate"
-                       value="@fromDate"
-                       class="form-control leave-form-control" />
+                <input id="leaveFromDate" type="date" name="fromDate" value="@fromDate" class="form-control leave-form-control" />
             </div>
 
             <div>
                 <label for="leaveToDate" class="leave-form-label">To Date</label>
-                <input id="leaveToDate"
-                       type="date"
-                       name="toDate"
-                       value="@toDate"
-                       class="form-control leave-form-control" />
+                <input id="leaveToDate" type="date" name="toDate" value="@toDate" class="form-control leave-form-control" />
             </div>
 
             <div>
                 <label for="leaveStatusFilter" class="leave-form-label">Status</label>
-                <select id="leaveStatusFilter"
-                        name="status"
-                        class="form-select leave-form-control"
-                        style="min-width: 155px;">
+                <select id="leaveStatusFilter" name="status" class="form-select leave-form-control" style="min-width: 140px;">
                     <option value="ALL" selected="@(selectedStatus == "ALL" ? "selected" : null)">All Status</option>
                     <option value="PENDING" selected="@(selectedStatus == "PENDING" ? "selected" : null)">PENDING</option>
                     <option value="APPROVED" selected="@(selectedStatus == "APPROVED" ? "selected" : null)">APPROVED</option>
@@ -347,29 +359,34 @@
                 </select>
             </div>
 
-            <button type="submit" class="btn-portal-primary">
-                <i class="bi bi-funnel"></i>
-                Filter
+            <div>
+                <label for="leaveSearchInput" class="leave-form-label">Search Name / ID</label>
+                <input id="leaveSearchInput"
+                       type="text"
+                       name="search"
+                       value="@searchQuery"
+                       class="form-control leave-form-control"
+                       style="min-width: 185px;"
+                       placeholder="e.g. 106 or DD VV" />
+            </div>
+
+            <button type="submit" class="btn-portal-primary" style="min-height:38px;padding:0 14px;">
+                <i class="bi bi-funnel"></i> Filter
             </button>
 
-            <a id="leaveTodayBtn"
-               asp-controller="LeaveRequests"
+            <a asp-controller="LeaveRequests"
                asp-action="Index"
                asp-route-fromDate="@todayStr"
                asp-route-toDate="@todayStr"
                asp-route-status="@selectedStatus"
+               asp-route-search="@searchQuery"
                class="btn-today-pill">
-                <i class="bi bi-calendar-day"></i>
-                Today
+                <i class="bi bi-calendar-day"></i> Today
             </a>
         </form>
 
-        <button type="button"
-                class="btn-portal-primary"
-                data-bs-toggle="modal"
-                data-bs-target="#leaveModal">
-            <i class="bi bi-plus-lg"></i>
-            Submit New Request
+        <button type="button" class="btn-portal-primary" style="min-height:38px;padding:0 16px;" data-bs-toggle="modal" data-bs-target="#leaveModal">
+            <i class="bi bi-plus-lg"></i> Submit New Request
         </button>
     </div>
 
@@ -383,10 +400,7 @@
                     <th>Reason</th>
                     <th>Attachment</th>
                     <th>Status</th>
-                    @if (isAdmin)
-                    {
-                        <th class="text-end">Actions</th>
-                    }
+                    <th class="text-end">Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -394,8 +408,10 @@
                 {
                     var reqStartStr = req.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                     var reqEndStr = req.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                    var statusNorm = req.ApprovalStatus.Trim().ToUpperInvariant();
+                    var statusNorm = (req.ApprovalStatus ?? "PENDING").Trim().ToUpperInvariant();
                     var isApproved = statusNorm == "APPROVED";
+                    var teacherName = req.Teacher?.FullName ?? $"Teacher #{req.TeacherId}";
+                    var stat = approvedStats.TryGetValue(req.TeacherId, out var stVal) ? stVal : (Count: 0, Days: 0);
 
                     var statusCss = statusNorm switch
                     {
@@ -404,14 +420,15 @@
                         _ => "status-pending"
                     };
 
-                    <tr data-start-date="@reqStartStr"
-                        data-end-date="@reqEndStr"
-                        data-status="@statusNorm">
+                    <tr data-search="@($"{req.LeaveId} #{req.LeaveId} {teacherName}".ToLowerInvariant())">
                         <td><span class="leave-req-id">#@req.LeaveId</span></td>
-                        <td><span class="leave-teacher-name">@(req.Teacher?.FullName ?? $"Teacher #{req.TeacherId}")</span></td>
                         <td>
-                            <div class="leave-date-main">@reqStartStr</div>
-                            <div class="leave-date-sub">to @reqEndStr</div>
+                            <div class="fw-bold">@teacherName</div>
+                            <span class="leave-count-badge">Approved: @stat.Count @(stat.Count == 1 ? "time" : "times") (@stat.Days d)</span>
+                        </td>
+                        <td>
+                            <div class="fw-bold">@reqStartStr</div>
+                            <div class="text-muted small">to @reqEndStr</div>
                         </td>
                         <td>@req.Reason</td>
                         <td>
@@ -421,92 +438,74 @@
                                    asp-action="DownloadAttachment"
                                    asp-route-leaveId="@req.LeaveId"
                                    class="btn btn-sm btn-download">
-                                    <i class="bi bi-download"></i>
-                                    File
+                                    <i class="bi bi-download"></i> File
                                 </a>
                             }
                             else
                             {
-                                <span style="color: var(--text-muted);">-</span>
+                                <span class="text-muted">-</span>
                             }
                         </td>
                         <td>
                             <span class="leave-status @statusCss">
-                                <i class="bi bi-circle-fill" style="font-size: 7px;"></i>
-                                @statusNorm
+                                <i class="bi bi-circle-fill" style="font-size: 6px;"></i> @statusNorm
                             </span>
                         </td>
-                        @if (isAdmin)
-                        {
-                            <td class="text-end">
-                                <div class="leave-action-group">
-                                    @if (statusNorm == "PENDING")
-                                    {
-                                        <form asp-controller="LeaveRequests"
-                                              asp-action="UpdateStatus"
-                                              method="post"
-                                              class="d-inline">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="leaveId" value="@req.LeaveId" />
-                                            <input type="hidden" name="status" value="APPROVED" />
-                                            <input type="hidden" name="fromDate" value="@fromDate" />
-                                            <input type="hidden" name="toDate" value="@toDate" />
-                                            <input type="hidden" name="statusFilter" value="@selectedStatus" />
-                                            <button type="submit" class="btn btn-approve">
-                                                <i class="bi bi-check-lg"></i>
-                                                Approve
-                                            </button>
-                                        </form>
+                        <td class="text-end">
+                            <div class="leave-action-group">
+                                <a asp-controller="LeaveRequests"
+                                   asp-action="Review"
+                                   asp-route-leaveId="@req.LeaveId"
+                                   class="btn btn-review">
+                                    <i class="bi bi-eye"></i> Review
+                                </a>
 
-                                        <form asp-controller="LeaveRequests"
-                                              asp-action="UpdateStatus"
-                                              method="post"
-                                              class="d-inline">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="leaveId" value="@req.LeaveId" />
-                                            <input type="hidden" name="status" value="REJECTED" />
-                                            <input type="hidden" name="fromDate" value="@fromDate" />
-                                            <input type="hidden" name="toDate" value="@toDate" />
-                                            <input type="hidden" name="statusFilter" value="@selectedStatus" />
-                                            <button type="submit" class="btn btn-reject">
-                                                <i class="bi bi-x-lg"></i>
-                                                Reject
-                                            </button>
-                                        </form>
-                                    }
+                                @if (isAdmin && statusNorm == "PENDING")
+                                {
+                                    <form asp-controller="LeaveRequests" asp-action="UpdateStatus" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="leaveId" value="@req.LeaveId" />
+                                        <input type="hidden" name="status" value="APPROVED" />
+                                        <input type="hidden" name="fromDate" value="@fromDate" />
+                                        <input type="hidden" name="toDate" value="@toDate" />
+                                        <input type="hidden" name="statusFilter" value="@selectedStatus" />
+                                        <button type="submit" class="btn btn-approve">Approve</button>
+                                    </form>
+                                    <form asp-controller="LeaveRequests" asp-action="UpdateStatus" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="leaveId" value="@req.LeaveId" />
+                                        <input type="hidden" name="status" value="REJECTED" />
+                                        <input type="hidden" name="fromDate" value="@fromDate" />
+                                        <input type="hidden" name="toDate" value="@toDate" />
+                                        <input type="hidden" name="statusFilter" value="@selectedStatus" />
+                                        <button type="submit" class="btn btn-reject">Reject</button>
+                                    </form>
+                                }
 
+                                @if (isAdmin)
+                                {
                                     <button type="button"
-                                            class="btn btn-edit-leave @(isApproved ? "is-locked" : "")"
-                                            @(isApproved ? "disabled aria-disabled=\"true\"" : "data-bs-toggle=\"modal\" data-bs-target=\"#editLeaveModal\"")
+                                            class="btn btn-edit-leave js-open-edit @(isApproved ? "is-locked" : "")"
+                                            disabled="@(isApproved ? "disabled" : null)"
                                             data-leave-id="@req.LeaveId"
-                                            data-teacher-name="@(req.Teacher?.FullName ?? $"Teacher #{req.TeacherId}")"
+                                            data-teacher-name="@teacherName"
                                             data-start-date="@reqStartStr"
                                             data-end-date="@reqEndStr"
                                             data-reason="@req.Reason">
-                                        <i class="bi bi-pencil-square"></i>
                                         Edit
                                     </button>
-
                                     <button type="button"
-                                            class="btn btn-delete-leave @(isApproved ? "is-locked" : "")"
-                                            @(isApproved ? "disabled aria-disabled=\"true\"" : "data-bs-toggle=\"modal\" data-bs-target=\"#deleteLeaveModal\"")
+                                            class="btn btn-delete-leave js-open-delete @(isApproved ? "is-locked" : "")"
+                                            disabled="@(isApproved ? "disabled" : null)"
                                             data-leave-id="@req.LeaveId"
-                                            data-teacher-name="@(req.Teacher?.FullName ?? $"Teacher #{req.TeacherId}")">
-                                        <i class="bi bi-trash3"></i>
+                                            data-teacher-name="@teacherName">
                                         Delete
                                     </button>
-                                </div>
-                            </td>
-                        }
+                                }
+                            </div>
+                        </td>
                     </tr>
                 }
-
-                <tr id="leaveEmptyRow" style="@(Model.LeaveRequests.Count > 0 ? "display:none;" : "")">
-                    <td colspan="@(isAdmin ? 7 : 6)" class="text-center py-5" style="color: var(--text-muted);">
-                        <i class="bi bi-inbox fs-2 d-block mb-2"></i>
-                        No leave requests found for the selected date range or status.
-                    </td>
-                </tr>
             </tbody>
         </table>
     </div>
@@ -515,17 +514,17 @@
 <!-- SUBMIT LEAVE REQUEST MODAL -->
 <div class="modal fade" id="leaveModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content leave-modal-content">
+        <div class="modal-content">
             <form asp-controller="LeaveRequests" asp-action="RequestLeave" method="post" enctype="multipart/form-data">
                 @Html.AntiForgeryToken()
-                <div class="modal-header leave-modal-header">
+                <div class="modal-header">
                     <h5 class="modal-title fw-bold">Submit Leave Request</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body d-flex flex-column gap-3">
                     <div>
                         <label class="leave-form-label">Teacher</label>
-                        <select name="TeacherId" class="form-select leave-form-control" required>
+                        <select name="teacherId" class="form-select leave-form-control" required>
                             <option value="">-- Select Teacher --</option>
                             @foreach (var t in Model.Teachers)
                             {
@@ -533,185 +532,212 @@
                             }
                         </select>
                     </div>
+
                     <div class="row g-2">
                         <div class="col-6">
                             <label class="leave-form-label">Start Date</label>
-                            <input type="date" name="StartDate" class="form-control leave-form-control" required />
+                            <input type="date" name="startDate" value="@todayStr" class="form-control leave-form-control" required />
                         </div>
                         <div class="col-6">
                             <label class="leave-form-label">End Date</label>
-                            <input type="date" name="EndDate" class="form-control leave-form-control" required />
+                            <input type="date" name="endDate" value="@todayStr" class="form-control leave-form-control" required />
                         </div>
                     </div>
+
+                    <div>
+                        <label class="leave-form-label">Leave Type (4 Presets or Custom)</label>
+                        <div class="d-flex flex-wrap gap-1 mb-2" id="leavePresetChips">
+                            <button type="button" class="leave-preset-chip" data-type="Sick Leave">Sick Leave</button>
+                            <button type="button" class="leave-preset-chip" data-type="Personal Leave">Personal Leave</button>
+                            <button type="button" class="leave-preset-chip" data-type="Annual Leave">Annual Leave</button>
+                            <button type="button" class="leave-preset-chip" data-type="Emergency Leave">Emergency Leave</button>
+                        </div>
+                        <select name="leaveType" id="leaveTypeSelect" class="form-select leave-form-control">
+                            <option value="CUSTOM">Custom (Write your own)</option>
+                            <option value="Sick Leave">1. Sick Leave</option>
+                            <option value="Personal Leave">2. Personal Leave</option>
+                            <option value="Annual Leave">3. Annual Leave</option>
+                            <option value="Emergency Leave">4. Emergency Leave</option>
+                        </select>
+                    </div>
+
                     <div>
                         <label class="leave-form-label">Reason</label>
-                        <input type="text" name="Reason" class="form-control leave-form-control" placeholder="Reason for leave" required />
+                        <textarea name="reason"
+                                  id="leaveReasonInput"
+                                  rows="3"
+                                  class="form-control leave-form-control"
+                                  placeholder="Write your own reason or add details..."
+                                  required></textarea>
                     </div>
+
                     <div>
                         <label class="leave-form-label">Attachment (Optional)</label>
                         <input type="file" name="attachment" class="form-control leave-form-control" />
                     </div>
                 </div>
-                <div class="modal-footer leave-modal-footer">
-                    <button type="button" class="btn btn-neutral" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn-portal-primary">Submit Request</button>
+                <div class="modal-footer justify-content-end gap-2">
+                    <button type="button" class="btn-cancel-purple" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn-submit-purple">Submit</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
-<!-- EDIT LEAVE REQUEST MODAL -->
+<!-- EDIT LEAVE MODAL -->
 <div class="modal fade" id="editLeaveModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content leave-modal-content">
+        <div class="modal-content">
             <form asp-controller="LeaveRequests" asp-action="EditLeave" method="post" enctype="multipart/form-data">
                 @Html.AntiForgeryToken()
-                <input type="hidden" id="editLeaveId" name="leaveId" />
+                <input type="hidden" name="leaveId" id="editLeaveId" />
                 <input type="hidden" name="fromDate" value="@fromDate" />
                 <input type="hidden" name="toDate" value="@toDate" />
                 <input type="hidden" name="statusFilter" value="@selectedStatus" />
-                <div class="modal-header leave-modal-header">
-                    <h5 class="modal-title fw-bold">Edit Leave Request <span id="editLeaveBadge" class="text-muted small"></span></h5>
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Edit Leave Request</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body d-flex flex-column gap-3">
+                    <div class="small text-muted">Teacher: <strong id="editTeacherName"></strong></div>
                     <div class="row g-2">
                         <div class="col-6">
-                            <label for="editStartDate" class="leave-form-label">Start Date</label>
-                            <input id="editStartDate" type="date" name="startDate" class="form-control leave-form-control" required />
+                            <label class="leave-form-label">Start Date</label>
+                            <input type="date" name="startDate" id="editStartDate" class="form-control leave-form-control" required />
                         </div>
                         <div class="col-6">
-                            <label for="editEndDate" class="leave-form-label">End Date</label>
-                            <input id="editEndDate" type="date" name="endDate" class="form-control leave-form-control" required />
+                            <label class="leave-form-label">End Date</label>
+                            <input type="date" name="endDate" id="editEndDate" class="form-control leave-form-control" required />
                         </div>
                     </div>
                     <div>
-                        <label for="editReason" class="leave-form-label">Reason</label>
-                        <textarea id="editReason" name="reason" rows="3" class="form-control leave-form-control" required></textarea>
+                        <label class="leave-form-label">Reason</label>
+                        <textarea name="reason" id="editReason" rows="3" class="form-control leave-form-control" required></textarea>
                     </div>
                     <div>
-                        <label for="editAttachment" class="leave-form-label">Replace Attachment (Optional)</label>
-                        <input id="editAttachment" type="file" name="attachment" class="form-control leave-form-control" />
+                        <label class="leave-form-label">Replace Attachment (Optional)</label>
+                        <input type="file" name="attachment" class="form-control leave-form-control" />
                     </div>
                 </div>
-                <div class="modal-footer leave-modal-footer">
-                    <button type="button" class="btn btn-neutral" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn-portal-primary">Save Changes</button>
+                <div class="modal-footer justify-content-end gap-2">
+                    <button type="button" class="btn-cancel-purple" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn-submit-purple">Save Changes</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
-<!-- DELETE LEAVE REQUEST MODAL -->
+<!-- DELETE LEAVE MODAL -->
 <div class="modal fade" id="deleteLeaveModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content leave-modal-content">
+        <div class="modal-content">
             <form asp-controller="LeaveRequests" asp-action="DeleteLeave" method="post">
                 @Html.AntiForgeryToken()
-                <input type="hidden" id="deleteLeaveId" name="leaveId" />
+                <input type="hidden" name="leaveId" id="deleteLeaveId" />
                 <input type="hidden" name="fromDate" value="@fromDate" />
                 <input type="hidden" name="toDate" value="@toDate" />
                 <input type="hidden" name="statusFilter" value="@selectedStatus" />
-                <div class="modal-header leave-modal-header">
-                    <h5 class="modal-title fw-bold text-danger">Delete Leave Request</h5>
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Delete Leave Request</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    តើអ្នកប្រាកដជាចង់លុបសំណើសុំច្បាប់ <strong id="deleteLeaveText"></strong> មែនទេ?
+                    Delete request <strong id="deleteReqLabel"></strong> for <strong id="deleteTeacherName"></strong>?
                 </div>
-                <div class="modal-footer leave-modal-footer">
-                    <button type="button" class="btn btn-neutral" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-delete-leave">Delete</button>
+                <div class="modal-footer justify-content-end gap-2">
+                    <button type="button" class="btn-cancel-purple" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
-@section Scripts {
 <script>
     (function () {
-        const fromInput = document.getElementById("leaveFromDate");
-        const toInput = document.getElementById("leaveToDate");
-        const statusSelect = document.getElementById("leaveStatusFilter");
-        const todayBtn = document.getElementById("leaveTodayBtn");
-        const leaveRows = document.querySelectorAll("#leaveRequestsTable tbody tr[data-start-date]");
-        const emptyRow = document.getElementById("leaveEmptyRow");
-        const todayIso = "@todayStr";
+        const searchInput = document.getElementById('leaveSearchInput');
+        const rows = Array.from(document.querySelectorAll('#leaveRequestsTable tbody tr[data-search]'));
 
-        function setControlValue(el, val) {
-            if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) {
-                el.value = val;
-            }
-        }
-
-        function filterLeaveRows() {
-            let startVal = fromInput instanceof HTMLInputElement ? fromInput.value : "";
-            let endVal = toInput instanceof HTMLInputElement ? toInput.value : "";
-            const selectedStatus = statusSelect instanceof HTMLSelectElement
-                ? (statusSelect.value || "ALL").toUpperCase()
-                : "ALL";
-
-            if (startVal && endVal && endVal < startVal) {
-                [startVal, endVal] = [endVal, startVal];
-            }
-
-            let visibleCount = 0;
-            leaveRows.forEach(row => {
-                if (!(row instanceof HTMLElement)) return;
-                const rowStart = row.getAttribute("data-start-date") || "";
-                const rowEnd = row.getAttribute("data-end-date") || rowStart;
-                const rowStatus = (row.getAttribute("data-status") || "").toUpperCase();
-
-                const isMatch = (!startVal || rowEnd >= startVal)
-                    && (!endVal || rowStart <= endVal)
-                    && (selectedStatus === "ALL" || rowStatus === selectedStatus);
-
-                row.style.display = isMatch ? "" : "none";
-                if (isMatch) visibleCount++;
+        function applySearch() {
+            const q = (searchInput?.value || '').trim().toLowerCase();
+            rows.forEach(r => {
+                const hay = r.getAttribute('data-search') || '';
+                r.style.display = !q || hay.includes(q) ? '' : 'none';
             });
+        }
 
-            if (emptyRow instanceof HTMLElement) {
-                emptyRow.style.display = visibleCount === 0 ? "" : "none";
+        searchInput?.addEventListener('input', applySearch);
+        applySearch();
+
+        const typeSelect = document.getElementById('leaveTypeSelect');
+        const reasonInput = document.getElementById('leaveReasonInput');
+        const chips = Array.from(document.querySelectorAll('.leave-preset-chip'));
+        const knownPresets = chips.map(c => (c.dataset.type || '').trim());
+
+        function syncChips() {
+            const val = typeSelect?.value || 'CUSTOM';
+            chips.forEach(c => c.classList.toggle('active', c.dataset.type === val));
+        }
+
+        function applyPresetToReason(presetText) {
+            if (!reasonInput || presetText === 'CUSTOM') return;
+            const current = reasonInput.value.trim();
+            const isAuto = reasonInput.dataset.autoFilled === 'true';
+
+            if (!current || isAuto) {
+                reasonInput.value = presetText;
+                reasonInput.dataset.autoFilled = 'true';
             }
         }
 
-        fromInput?.addEventListener("change", filterLeaveRows);
-        toInput?.addEventListener("change", filterLeaveRows);
-        statusSelect?.addEventListener("change", filterLeaveRows);
-
-        todayBtn?.addEventListener("click", function () {
-            setControlValue(fromInput, todayIso);
-            setControlValue(toInput, todayIso);
-            filterLeaveRows();
+        reasonInput?.addEventListener('input', () => {
+            const current = reasonInput.value.trim();
+            reasonInput.dataset.autoFilled = (!current || knownPresets.includes(current)) ? 'true' : 'false';
         });
 
-        document.getElementById("editLeaveModal")?.addEventListener("show.bs.modal", (event) => {
-            const btn = event.relatedTarget;
-            if (!(btn instanceof HTMLElement)) return;
-            const id = btn.getAttribute("data-leave-id") || "";
-            const teacher = btn.getAttribute("data-teacher-name") || "";
-            setControlValue(document.getElementById("editLeaveId"), id);
-            const badge = document.getElementById("editLeaveBadge");
-            if (badge) badge.textContent = id ? `#${id} - ${teacher}` : "";
-            setControlValue(document.getElementById("editStartDate"), btn.getAttribute("data-start-date") || "");
-            setControlValue(document.getElementById("editEndDate"), btn.getAttribute("data-end-date") || "");
-            setControlValue(document.getElementById("editReason"), btn.getAttribute("data-reason") || "");
+        chips.forEach(chip => {
+            chip.addEventListener('click', () => {
+                const t = chip.dataset.type || 'CUSTOM';
+                if (typeSelect) typeSelect.value = t;
+                applyPresetToReason(t);
+                syncChips();
+            });
         });
 
-        document.getElementById("deleteLeaveModal")?.addEventListener("show.bs.modal", (event) => {
-            const btn = event.relatedTarget;
-            if (!(btn instanceof HTMLElement)) return;
-            const id = btn.getAttribute("data-leave-id") || "";
-            const teacher = btn.getAttribute("data-teacher-name") || "";
-            setControlValue(document.getElementById("deleteLeaveId"), id);
-            const textEl = document.getElementById("deleteLeaveText");
-            if (textEl) textEl.textContent = `#${id} (${teacher})`;
+        typeSelect?.addEventListener('change', () => {
+            const t = typeSelect.value;
+            applyPresetToReason(t);
+            syncChips();
         });
 
-        filterLeaveRows();
+        document.getElementById('leaveModal')?.addEventListener('hidden.bs.modal', (e) => {
+            const form = e.target.querySelector('form');
+            form?.reset();
+            if (reasonInput) reasonInput.dataset.autoFilled = 'false';
+            syncChips();
+        });
+
+        document.querySelectorAll('.js-open-edit').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('editLeaveId').value = btn.dataset.leaveId || '';
+                document.getElementById('editTeacherName').textContent = btn.dataset.teacherName || '';
+                document.getElementById('editStartDate').value = btn.dataset.startDate || '';
+                document.getElementById('editEndDate').value = btn.dataset.endDate || '';
+                document.getElementById('editReason').value = btn.dataset.reason || '';
+                new bootstrap.Modal(document.getElementById('editLeaveModal')).show();
+            });
+        });
+
+        document.querySelectorAll('.js-open-delete').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.dataset.leaveId || '';
+                document.getElementById('deleteLeaveId').value = id;
+                document.getElementById('deleteReqLabel').textContent = '#' + id;
+                document.getElementById('deleteTeacherName').textContent = btn.dataset.teacherName || '';
+                new bootstrap.Modal(document.getElementById('deleteLeaveModal')).show();
+            });
+        });
     })();
 </script>
-}

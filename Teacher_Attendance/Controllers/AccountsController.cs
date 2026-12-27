@@ -1,4 +1,6 @@
 ﻿using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -7,15 +9,27 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Teacher_Attendance.Models;
 using Teacher_Attendance.Models.Entities;
+using Teacher_Attendance.Services;
 
 namespace Teacher_Attendance.Controllers;
 
 [Authorize]
-public class AccountsController(AttendanceDbContext context, IWebHostEnvironment env) : Controller
+public class AccountsController(
+    AttendanceDbContext context,
+    IWebHostEnvironment environment,
+    IAuditLogger? auditLogger = null) : Controller
 {
-    private static readonly string[] AllowedRoles = ["ADMIN", "HR", "TEACHER"];
-    private static readonly string[] AllowedPhotoExtensions = [".jpg", ".jpeg", ".png", ".webp", ".gif"];
-    private readonly PasswordHasher<string> _passwordHasher = new();
+    private static readonly PasswordHasher<UserAccount> PasswordHasher = new();
+
+    private static readonly HashSet<string> BlockedUsernames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "admin", "@admin", "administrator", "root", "system"
+    };
+
+    private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg", ".jpeg", ".png", ".webp", ".gif"
+    };
 
     [AllowAnonymous]
     [HttpGet]
@@ -23,10 +37,10 @@ public class AccountsController(AttendanceDbContext context, IWebHostEnvironment
     {
         if (User.Identity?.IsAuthenticated == true)
         {
-            return RedirectToLocal(returnUrl);
+            return RedirectToAction("Index", "Attendance");
         }
 
-        ViewData["ReturnUrl"] = returnUrl;
+        ViewBag.ReturnUrl = returnUrl;
         return View();
     }
 
@@ -34,84 +48,129 @@ public class AccountsController(AttendanceDbContext context, IWebHostEnvironment
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Login(
-        string? username,
-        string? password,
+        string username,
+        string password,
         string? role = null,
         bool rememberMe = false,
         string? returnUrl = null)
     {
-        ViewData["ReturnUrl"] = returnUrl;
-
-        var cleanUser = (username ?? string.Empty).Trim();
-        var cleanPass = password ?? string.Empty;
-        var hasRoleFilter = !string.IsNullOrWhiteSpace(role);
-        var selectedRole = NormalizeRole(role);
-
-        if (string.IsNullOrWhiteSpace(cleanUser) || string.IsNullOrWhiteSpace(cleanPass))
+        var cleanInput = (username ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(cleanInput) || string.IsNullOrWhiteSpace(password))
         {
-            TempData["Error"] = "Please enter both username and password.";
+            ViewBag.Error = "Username and password are required.";
             return View();
         }
 
-        var activeUsers = await context.Users
-            .Where(u => u.IsActive == 1)
-            .ToListAsync();
+        var lowerInput = cleanInput.ToLowerInvariant();
+        var altUsername = cleanInput.StartsWith('@') ? cleanInput[1..] : $"@{cleanInput}";
+        var lowerAlt = altUsername.ToLowerInvariant();
 
-        var user = activeUsers.FirstOrDefault(u =>
-            string.Equals(u.Username, cleanUser, StringComparison.OrdinalIgnoreCase));
+        var user = await context.Users
+            .Include(u => u.Teacher)
+            .FirstOrDefaultAsync(u =>
+                u.Username.ToLower() == lowerInput ||
+                u.Username.ToLower() == lowerAlt ||
+                (u.Teacher != null && u.Teacher.Gmail != null && u.Teacher.Gmail.ToLower() == lowerInput) ||
+                (u.Teacher != null && u.Teacher.TeacherCode.ToLower() == lowerInput));
 
-        var isValid = false;
-        if (user is not null)
+        if (user is null || !VerifyPassword(user, password, user.PasswordHash))
         {
-            var verifyResult = _passwordHasher.VerifyHashedPassword(user.Username, user.PasswordHash, cleanPass);
-            isValid = verifyResult is PasswordVerificationResult.Success or PasswordVerificationResult.SuccessRehashNeeded;
-        }
-
-        if (!isValid &&
-            (string.Equals(cleanUser, "admin", StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(cleanUser, "sarah.jenkins", StringComparison.OrdinalIgnoreCase)) &&
-            cleanPass == "Admin@123")
-        {
-            user = new UserAccount
-            {
-                Username = "admin",
-                FullName = "Sarah Jenkins",
-                Role = "ADMIN",
-                IsActive = 1
-            };
-            isValid = true;
-        }
-
-        if (!isValid || user is null)
-        {
-            TempData["Error"] = "Invalid username or password.";
+            ViewBag.Error = "Invalid username or password.";
             return View();
         }
 
         var actualRole = NormalizeRole(user.Role);
-        if (hasRoleFilter && !string.Equals(actualRole, selectedRole, StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(role))
         {
-            TempData["Error"] = $"Account '{user.Username}' does not have the {selectedRole} role.";
+            var selectedRole = NormalizeRole(role);
+            if (selectedRole != actualRole)
+            {
+                ViewBag.Error = $"This account is registered as {actualRole}, not {selectedRole}.";
+                return View();
+            }
+        }
+
+        if (user.IsActive != 1)
+        {
+            ViewBag.Error = "This account is inactive.";
             return View();
         }
 
-        user.Role = actualRole;
-        await SignInUserAsync(user, rememberMe);
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, user.UserId.ToString()),
+            new(ClaimTypes.Name, user.Username),
+            new("FullName", user.FullName),
+            new(ClaimTypes.Role, actualRole)
+        };
 
-        TempData["Success"] = $"Welcome back, {user.FullName}!";
-        return RedirectToLocal(returnUrl);
+        if (user.TeacherId is not null)
+        {
+            claims.Add(new Claim("TeacherId", user.TeacherId.Value.ToString()));
+        }
+
+        if (user.Teacher is not null)
+        {
+            if (!string.IsNullOrWhiteSpace(user.Teacher.TeacherCode))
+            {
+                claims.Add(new Claim("TeacherCode", user.Teacher.TeacherCode.Trim()));
+            }
+
+            if (!string.IsNullOrWhiteSpace(user.Teacher.Gmail))
+            {
+                claims.Add(new Claim(ClaimTypes.Email, user.Teacher.Gmail.Trim()));
+            }
+        }
+
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+        var authProperties = new AuthenticationProperties
+        {
+            IsPersistent = rememberMe,
+            ExpiresUtc = DateTimeOffset.UtcNow.AddHours(rememberMe ? 24 * 7 : 8)
+        };
+
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            new ClaimsPrincipal(identity),
+            authProperties);
+
+        if (auditLogger is not null)
+        {
+            await auditLogger.LogAsync(
+                entityName: "Accounts",
+                entityId: user.UserId.ToString(),
+                actionType: "LOGIN",
+                newValue: $"Role={actualRole}",
+                actorName: user.Username);
+        }
+
+        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+        {
+            return Redirect(returnUrl);
+        }
+
+        return RedirectToAction("Index", "Attendance");
     }
 
     [AllowAnonymous]
     [HttpGet]
-    public IActionResult Register(string? returnUrl = null)
+    public async Task<IActionResult> Register()
     {
         if (User.Identity?.IsAuthenticated == true)
         {
-            return RedirectToLocal(returnUrl);
+            return RedirectToAction("Index", "Attendance");
         }
 
-        ViewData["ReturnUrl"] = returnUrl;
+        var linkedTeacherIds = await context.Users
+            .Where(u => u.TeacherId != null)
+            .Select(u => u.TeacherId!.Value)
+            .ToListAsync();
+
+        ViewBag.AvailableTeachers = await context.Teachers
+            .Where(t => t.Status != "STOPPED" && !linkedTeacherIds.Contains(t.TeacherId))
+            .OrderBy(t => t.TeacherCode)
+            .ToListAsync();
+
         return View();
     }
 
@@ -119,286 +178,530 @@ public class AccountsController(AttendanceDbContext context, IWebHostEnvironment
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Register(
-        string? username,
+        string username,
+        string password,
+        string confirmPassword,
+        string? gmail,
         string? fullName,
-        string? password,
-        string? confirmPassword,
-        string? role = "TEACHER",
-        IFormFile? photo = null,
-        string? returnUrl = null)
+        IFormFile? photo)
     {
-        ViewData["ReturnUrl"] = returnUrl;
+        var cleanUsername = (username ?? string.Empty).Trim();
+        var cleanGmail = NormalizeGmail(gmail);
 
-        var cleanUser = (username ?? string.Empty).Trim();
-        var cleanName = (fullName ?? string.Empty).Trim();
-        var cleanPass = password ?? string.Empty;
-        var cleanConfirm = confirmPassword ?? string.Empty;
-
-        if (string.IsNullOrWhiteSpace(cleanUser) ||
-            string.IsNullOrWhiteSpace(cleanName) ||
-            string.IsNullOrWhiteSpace(cleanPass))
+        if (string.IsNullOrWhiteSpace(cleanUsername) || string.IsNullOrWhiteSpace(password) || password.Length < 6)
         {
-            TempData["Error"] = "Please fill in username, full name, and password.";
+            ViewBag.Error = "Username and password (min 6 chars) are required.";
             return View();
         }
 
-        if (cleanPass.Length < 6)
+        if (BlockedUsernames.Contains(cleanUsername) || BlockedUsernames.Contains(cleanUsername.TrimStart('@')))
         {
-            TempData["Error"] = "Password must be at least 6 characters.";
+            ViewBag.Error = "This username is reserved and cannot be registered.";
             return View();
         }
 
-        if (!string.Equals(cleanPass, cleanConfirm, StringComparison.Ordinal))
+        if (!string.Equals(password, confirmPassword, StringComparison.Ordinal))
         {
-            TempData["Error"] = "Password and confirmation do not match.";
+            ViewBag.Error = "Password and Confirm Password do not match.";
             return View();
         }
 
-        var existingUsers = await context.Users.ToListAsync();
-        if (existingUsers.Any(u => string.Equals(u.Username, cleanUser, StringComparison.OrdinalIgnoreCase)))
+        if (string.IsNullOrWhiteSpace(cleanGmail))
         {
-            TempData["Error"] = $"Username '{cleanUser}' is already taken.";
+            ViewBag.Error = "Teacher Gmail is required for registration.";
             return View();
         }
 
-        string? savedPhotoPath = null;
+        var usernameExists = await context.Users
+            .AnyAsync(u => u.Username.ToLower() == cleanUsername.ToLowerInvariant());
+        if (usernameExists)
+        {
+            ViewBag.Error = $"Username '{cleanUsername}' is already taken.";
+            return View();
+        }
+
+        var teachers = await context.Teachers
+            .Where(t => t.Status != "STOPPED" && t.Gmail != null)
+            .ToListAsync();
+
+        var teacher = teachers.FirstOrDefault(t =>
+            string.Equals(NormalizeGmail(t.Gmail), cleanGmail, StringComparison.OrdinalIgnoreCase));
+
+        if (teacher is null)
+        {
+            ViewBag.Error = $"Gmail '{cleanGmail}' is not found in Teachers Directory.";
+            return View();
+        }
+
+        var alreadyLinked = await context.Users.AnyAsync(u => u.TeacherId == teacher.TeacherId);
+        if (alreadyLinked)
+        {
+            ViewBag.Error = $"This teacher Gmail '{cleanGmail}' is already linked to another account.";
+            return View();
+        }
+
+        string? photoPath = null;
         if (photo is { Length: > 0 })
         {
-            var photoError = await SaveUserPhotoAsync(photo, path => savedPhotoPath = path);
-            if (photoError is not null)
-            {
-                TempData["Error"] = photoError;
-                return View();
-            }
+            photoPath = await SavePhotoAsync(photo);
         }
 
-        var normalizedRole = NormalizeRole(role);
-
-        var newUser = new UserAccount
+        var account = new UserAccount
         {
-            Username = cleanUser,
-            FullName = cleanName,
-            PasswordHash = _passwordHasher.HashPassword(cleanUser, cleanPass),
-            Role = normalizedRole,
-            PhotoPath = savedPhotoPath,
-            IsActive = 1
+            Username = cleanUsername,
+            FullName = string.IsNullOrWhiteSpace(fullName) ? teacher.FullName : fullName.Trim(),
+            Role = "TEACHER",
+            IsActive = 1,
+            TeacherId = teacher.TeacherId,
+            PhotoPath = photoPath
         };
+        account.PasswordHash = PasswordHasher.HashPassword(account, password);
 
-        context.Users.Add(newUser);
+        context.Users.Add(account);
         await context.SaveChangesAsync();
 
-        await SignInUserAsync(newUser, rememberMe: false);
-        TempData["Success"] = $"Account created. Welcome, {newUser.FullName}!";
-        return RedirectToLocal(returnUrl);
+        if (auditLogger is not null)
+        {
+            await auditLogger.LogAsync(
+                entityName: "Accounts",
+                entityId: account.UserId.ToString(),
+                actionType: "REGISTER",
+                newValue: $"Role=TEACHER, TeacherId={teacher.TeacherId}",
+                actorName: account.Username);
+        }
+
+        TempData["Success"] = "Registration successful. Please sign in.";
+        return RedirectToAction(nameof(Login));
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
+        var actor = User.Identity?.Name;
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-        TempData["Success"] = "You have been logged out.";
+
+        if (auditLogger is not null)
+        {
+            await auditLogger.LogAsync(
+                entityName: "Accounts",
+                entityId: userId,
+                actionType: "LOGOUT",
+                actorName: actor);
+        }
+
         return RedirectToAction(nameof(Login));
     }
 
-    [HttpGet]
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(int? editUserId = null)
     {
-        ViewBag.PendingLeavesCount = await context.LeaveRequests.CountAsync(l => l.ApprovalStatus == "PENDING");
-
         var isAdmin = User.IsInRole("ADMIN");
-        var currentUsername = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var usersQuery = context.Users
+            .Include(u => u.Teacher)
+            .AsQueryable();
 
-        var allUsers = await context.Users.OrderBy(u => u.UserId).ToListAsync();
-        var visibleUsers = isAdmin
-            ? allUsers
-            : allUsers
-                .Where(u => string.Equals(u.Username, currentUsername, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-
-        return View(visibleUsers);
-    }
-
-    [Authorize(Roles = "ADMIN")]
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> UpdateUser(
-        int userId,
-        string? username,
-        string? fullName,
-        string? password = null,
-        string? role = "ADMIN",
-        int isActive = 1,
-        IFormFile? photo = null)
-    {
-        var user = await context.Users.FindAsync(userId);
-        if (user is null)
+        if (!isAdmin)
         {
-            TempData["Error"] = $"User #{userId} was not found.";
-            return RedirectToAction(nameof(Index));
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var teacherIdClaim = User.FindFirstValue("TeacherId");
+
+            if (int.TryParse(userIdClaim, out var currentUserId))
+            {
+                if (int.TryParse(teacherIdClaim, out var currentTeacherId))
+                {
+                    usersQuery = usersQuery.Where(u =>
+                        u.UserId == currentUserId || u.TeacherId == currentTeacherId);
+                }
+                else
+                {
+                    usersQuery = usersQuery.Where(u => u.UserId == currentUserId);
+                }
+            }
+            else
+            {
+                usersQuery = usersQuery.Where(_ => false);
+            }
         }
 
-        var cleanUser = (username ?? string.Empty).Trim();
-        var cleanName = (fullName ?? string.Empty).Trim();
-        var normalizedRole = NormalizeRole(role);
-        var normalizedStatus = isActive == 1 ? 1 : 0;
-
-        if (string.IsNullOrWhiteSpace(cleanUser) || string.IsNullOrWhiteSpace(cleanName))
-        {
-            TempData["Error"] = "Username and full name are required.";
-            return RedirectToAction(nameof(Index));
-        }
-
-        var otherUsers = await context.Users
-            .Where(u => u.UserId != userId)
+        var users = await usersQuery
+            .OrderBy(u => u.UserId)
             .ToListAsync();
 
-        if (otherUsers.Any(u => string.Equals(u.Username, cleanUser, StringComparison.OrdinalIgnoreCase)))
+        var allTeachers = isAdmin
+            ? await context.Teachers
+                .Where(t => t.Status != "STOPPED")
+                .OrderBy(t => t.TeacherCode)
+                .ToListAsync()
+            : [];
+
+        var linkedTeacherIds = isAdmin
+            ? await context.Users
+                .Where(u => u.TeacherId != null)
+                .Select(u => u.TeacherId!.Value)
+                .ToListAsync()
+            : [];
+
+        var availableTeachers = isAdmin
+            ? allTeachers.Where(t => !linkedTeacherIds.Contains(t.TeacherId)).ToList()
+            : [];
+
+        ViewBag.EditUserId = editUserId;
+        ViewBag.AllTeachers = allTeachers;
+        ViewBag.AvailableTeachers = availableTeachers;
+
+        return View(users);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "ADMIN")]
+    public async Task<IActionResult> CreateUser(
+        string username,
+        string? fullName,
+        string password,
+        string role,
+        int isActive,
+        int? teacherId,
+        IFormFile? photo)
+    {
+        var cleanUsername = username.Trim();
+        var normalizedRole = NormalizeRole(role);
+
+        if (string.IsNullOrWhiteSpace(cleanUsername) || string.IsNullOrWhiteSpace(password) || password.Length < 6)
         {
-            TempData["Error"] = $"Username '{cleanUser}' is already taken.";
+            TempData["Error"] = "Username and password (min 6 chars) are required.";
             return RedirectToAction(nameof(Index));
         }
 
-        if (photo is { Length: > 0 })
+        var usernameExists = await context.Users
+            .AnyAsync(u => u.Username.ToLower() == cleanUsername.ToLowerInvariant());
+        if (usernameExists)
         {
-            string? newPhotoPath = null;
-            var photoError = await SaveUserPhotoAsync(photo, path => newPhotoPath = path);
-            if (photoError is not null)
+            TempData["Error"] = $"Username '{cleanUsername}' is already taken.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        int? linkedTeacherId = null;
+        var cleanFullName = (fullName ?? string.Empty).Trim();
+
+        if (normalizedRole == "TEACHER")
+        {
+            if (teacherId is null)
             {
-                TempData["Error"] = photoError;
+                TempData["Error"] = "TEACHER account must be linked to a teacher.";
                 return RedirectToAction(nameof(Index));
             }
 
-            if (!string.IsNullOrWhiteSpace(newPhotoPath))
+            var teacher = await context.Teachers.FindAsync(teacherId.Value);
+            if (teacher is null)
             {
-                user.PhotoPath = newPhotoPath;
+                TempData["Error"] = "Selected teacher does not exist.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var alreadyLinked = await context.Users.AnyAsync(u => u.TeacherId == teacher.TeacherId);
+            if (alreadyLinked)
+            {
+                TempData["Error"] = $"Teacher '{teacher.FullName}' is already linked to another account.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            linkedTeacherId = teacher.TeacherId;
+            if (string.IsNullOrWhiteSpace(cleanFullName))
+            {
+                cleanFullName = teacher.FullName;
             }
         }
+        else if (string.IsNullOrWhiteSpace(cleanFullName))
+        {
+            cleanFullName = cleanUsername;
+        }
 
-        user.Username = cleanUser;
-        user.FullName = cleanName;
+        string? photoPath = null;
+        if (photo is { Length: > 0 })
+        {
+            photoPath = await SavePhotoAsync(photo);
+        }
+
+        var newUser = new UserAccount
+        {
+            Username = cleanUsername,
+            FullName = cleanFullName,
+            Role = normalizedRole,
+            IsActive = isActive == 1 ? 1 : 0,
+            TeacherId = linkedTeacherId,
+            PhotoPath = photoPath
+        };
+        newUser.PasswordHash = PasswordHasher.HashPassword(newUser, password);
+
+        context.Users.Add(newUser);
+        await context.SaveChangesAsync();
+
+        if (auditLogger is not null)
+        {
+            await auditLogger.LogAsync(
+                entityName: "Accounts",
+                entityId: newUser.UserId.ToString(),
+                actionType: "CREATE_USER",
+                newValue: $"Username={newUser.Username}, Role={normalizedRole}, Active={newUser.IsActive}");
+        }
+
+        TempData["Success"] = $"Created account '{newUser.Username}' successfully.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "ADMIN")]
+    public async Task<IActionResult> UpdateUser(
+        int userId,
+        string username,
+        string fullName,
+        string? password,
+        string role,
+        int isActive,
+        int? teacherId,
+        string? teacherGmail,
+        IFormFile? photo)
+    {
+        var user = await context.Users.FirstOrDefaultAsync(u => u.UserId == userId);
+        if (user is null)
+        {
+            TempData["Error"] = "User account not found.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var cleanUsername = username.Trim();
+        var cleanFullName = fullName.Trim();
+        var normalizedRole = NormalizeRole(role);
+
+        if (string.IsNullOrWhiteSpace(cleanUsername) || string.IsNullOrWhiteSpace(cleanFullName))
+        {
+            TempData["Error"] = "Username and Full Name are required.";
+            return RedirectToAction(nameof(Index), new { editUserId = userId });
+        }
+
+        var usernameExists = await context.Users
+            .AnyAsync(u => u.UserId != userId && u.Username.ToLower() == cleanUsername.ToLowerInvariant());
+        if (usernameExists)
+        {
+            TempData["Error"] = $"Username '{cleanUsername}' is already taken.";
+            return RedirectToAction(nameof(Index), new { editUserId = userId });
+        }
+
+        if (normalizedRole == "TEACHER")
+        {
+            Teacher? matchedTeacher = null;
+            var cleanGmail = NormalizeGmail(teacherGmail);
+
+            if (!string.IsNullOrWhiteSpace(cleanGmail))
+            {
+                var teachers = await context.Teachers.ToListAsync();
+                matchedTeacher = teachers.FirstOrDefault(t =>
+                    !string.IsNullOrWhiteSpace(t.Gmail) &&
+                    string.Equals(NormalizeGmail(t.Gmail), cleanGmail, StringComparison.OrdinalIgnoreCase));
+
+                if (matchedTeacher is null)
+                {
+                    TempData["Error"] = $"Gmail '{cleanGmail}' does not match any registered teacher.";
+                    return RedirectToAction(nameof(Index), new { editUserId = userId });
+                }
+            }
+            else if (teacherId is not null)
+            {
+                matchedTeacher = await context.Teachers.FindAsync(teacherId.Value);
+            }
+            else if (user.TeacherId is not null)
+            {
+                matchedTeacher = await context.Teachers.FindAsync(user.TeacherId.Value);
+            }
+
+            if (matchedTeacher is null)
+            {
+                TempData["Error"] = "TEACHER account must be linked to a valid teacher Gmail.";
+                return RedirectToAction(nameof(Index), new { editUserId = userId });
+            }
+
+            var duplicateLink = await context.Users
+                .AnyAsync(u => u.UserId != userId && u.TeacherId == matchedTeacher.TeacherId);
+            if (duplicateLink)
+            {
+                TempData["Error"] = $"Teacher '{matchedTeacher.FullName}' is already linked to another account.";
+                return RedirectToAction(nameof(Index), new { editUserId = userId });
+            }
+
+            user.TeacherId = matchedTeacher.TeacherId;
+        }
+        else
+        {
+            user.TeacherId = null;
+        }
+
+        var oldRole = user.Role;
+        var oldActive = user.IsActive;
+
+        user.Username = cleanUsername;
+        user.FullName = cleanFullName;
         user.Role = normalizedRole;
-        user.IsActive = normalizedStatus;
+        user.IsActive = isActive == 1 ? 1 : 0;
 
         if (!string.IsNullOrWhiteSpace(password))
         {
             if (password.Length < 6)
             {
-                TempData["Error"] = "New password must be at least 6 characters.";
-                return RedirectToAction(nameof(Index));
+                TempData["Error"] = "Password must be at least 6 characters.";
+                return RedirectToAction(nameof(Index), new { editUserId = userId });
             }
+            user.PasswordHash = PasswordHasher.HashPassword(user, password);
+        }
 
-            user.PasswordHash = _passwordHasher.HashPassword(cleanUser, password);
+        if (photo is { Length: > 0 })
+        {
+            user.PhotoPath = await SavePhotoAsync(photo);
         }
 
         await context.SaveChangesAsync();
-        TempData["Success"] = $"Updated user account '{user.Username}'.";
+
+        if (auditLogger is not null)
+        {
+            await auditLogger.LogAsync(
+                entityName: "Accounts",
+                entityId: user.UserId.ToString(),
+                actionType: "UPDATE_USER",
+                oldValue: $"Role={oldRole}, Active={oldActive}",
+                newValue: $"Role={user.Role}, Active={user.IsActive}");
+        }
+
+        TempData["Success"] = $"Updated account '{user.Username}' successfully.";
         return RedirectToAction(nameof(Index));
     }
 
-    [Authorize(Roles = "ADMIN")]
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "ADMIN")]
+    public async Task<IActionResult> ToggleStatus(int userId)
+    {
+        var user = await context.Users.FindAsync(userId);
+        if (user is null)
+        {
+            TempData["Error"] = "User account not found.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var currentUserIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (int.TryParse(currentUserIdClaim, out var currentUserId) && currentUserId == user.UserId)
+        {
+            TempData["Error"] = "You cannot deactivate your own account while logged in.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var oldActive = user.IsActive;
+        user.IsActive = user.IsActive == 1 ? 0 : 1;
+        await context.SaveChangesAsync();
+
+        if (auditLogger is not null)
+        {
+            await auditLogger.LogAsync(
+                entityName: "Accounts",
+                entityId: user.UserId.ToString(),
+                actionType: "TOGGLE_STATUS",
+                oldValue: $"IsActive={oldActive}",
+                newValue: $"IsActive={user.IsActive}");
+        }
+
+        TempData["Success"] = $"Account '{user.Username}' is now {(user.IsActive == 1 ? "ACTIVE" : "INACTIVE")}.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "ADMIN")]
     public async Task<IActionResult> DeleteUser(int userId)
     {
         var user = await context.Users.FindAsync(userId);
         if (user is null)
         {
-            TempData["Error"] = $"User #{userId} was not found.";
+            TempData["Error"] = "User account not found.";
             return RedirectToAction(nameof(Index));
         }
 
-        if (string.Equals(user.Role, "ADMIN", StringComparison.OrdinalIgnoreCase) && user.IsActive == 1)
+        if (NormalizeRole(user.Role) == "ADMIN")
         {
-            var activeAdmins = await context.Users
-                .CountAsync(u => u.Role == "ADMIN" && u.IsActive == 1);
-
-            if (activeAdmins <= 1)
-            {
-                TempData["Error"] = "Cannot delete the last active ADMIN account.";
-                return RedirectToAction(nameof(Index));
-            }
+            TempData["Error"] = "មិនអាចលុបគណនី ADMIN បានទេ។";
+            return RedirectToAction(nameof(Index));
         }
 
-        var removedUser = user.Username;
         context.Users.Remove(user);
         await context.SaveChangesAsync();
 
-        TempData["Success"] = $"Deleted user account '{removedUser}'.";
+        if (auditLogger is not null)
+        {
+            await auditLogger.LogAsync(
+                entityName: "Accounts",
+                entityId: user.UserId.ToString(),
+                actionType: "DELETE_USER",
+                oldValue: $"Username={user.Username}, Role={user.Role}");
+        }
+
+        TempData["Success"] = $"Deleted account '{user.Username}'.";
         return RedirectToAction(nameof(Index));
     }
 
-    private async Task<string?> SaveUserPhotoAsync(IFormFile photo, Action<string> setSavedPath)
+    private static string NormalizeRole(string? role) =>
+        string.Equals(role?.Trim(), "ADMIN", StringComparison.OrdinalIgnoreCase)
+            ? "ADMIN"
+            : "TEACHER";
+
+    private static string NormalizeGmail(string? gmail) =>
+        (gmail ?? string.Empty).Trim().ToLowerInvariant();
+
+    private static bool VerifyPassword(UserAccount user, string plainPassword, string storedHash)
     {
+        if (string.IsNullOrWhiteSpace(storedHash)) return false;
+
+        var cleanHash = storedHash.Trim();
+
+        if (cleanHash.StartsWith("AQAAAA", StringComparison.Ordinal))
+        {
+            var result = PasswordHasher.VerifyHashedPassword(user, cleanHash, plainPassword);
+            return result is PasswordVerificationResult.Success or PasswordVerificationResult.SuccessRehashNeeded;
+        }
+
+        var shaBytes = SHA256.HashData(Encoding.UTF8.GetBytes(plainPassword));
+        var shaHex = Convert.ToHexString(shaBytes);
+        if (string.Equals(cleanHash, shaHex, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var shaBase64 = Convert.ToBase64String(shaBytes);
+        if (string.Equals(cleanHash, shaBase64, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return string.Equals(cleanHash, plainPassword, StringComparison.Ordinal);
+    }
+
+    private async Task<string> SavePhotoAsync(IFormFile photo)
+    {
+        var uploadsDir = Path.Combine(environment.WebRootPath, "uploads", "avatars");
+        Directory.CreateDirectory(uploadsDir);
+
         var ext = Path.GetExtension(photo.FileName).ToLowerInvariant();
-        if (!AllowedPhotoExtensions.Contains(ext))
+        if (string.IsNullOrWhiteSpace(ext) || !AllowedImageExtensions.Contains(ext))
         {
-            return "Photo must be a JPG, JPEG, PNG, WEBP, or GIF image.";
+            ext = ".jpg";
         }
-
-        if (photo.Length > 5 * 1024 * 1024)
-        {
-            return "Photo size must be 5 MB or less.";
-        }
-
-        var webRoot = string.IsNullOrWhiteSpace(env.WebRootPath)
-            ? Path.Combine(env.ContentRootPath, "wwwroot")
-            : env.WebRootPath;
-
-        var uploadFolder = Path.Combine(webRoot, "uploads", "users");
-        Directory.CreateDirectory(uploadFolder);
 
         var fileName = $"{Guid.NewGuid():N}{ext}";
-        var fullPath = Path.Combine(uploadFolder, fileName);
+        var fullPath = Path.Combine(uploadsDir, fileName);
 
         await using var stream = new FileStream(fullPath, FileMode.Create);
         await photo.CopyToAsync(stream);
 
-        setSavedPath($"/uploads/users/{fileName}");
-        return null;
-    }
-
-    private async Task SignInUserAsync(UserAccount user, bool rememberMe)
-    {
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.Name, user.FullName),
-            new(ClaimTypes.NameIdentifier, user.Username),
-            new("Username", user.Username),
-            new(ClaimTypes.Role, NormalizeRole(user.Role))
-        };
-
-        if (!string.IsNullOrWhiteSpace(user.PhotoPath))
-        {
-            claims.Add(new Claim("PhotoPath", user.PhotoPath));
-        }
-
-        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        var principal = new ClaimsPrincipal(identity);
-
-        await HttpContext.SignInAsync(
-            CookieAuthenticationDefaults.AuthenticationScheme,
-            principal,
-            new AuthenticationProperties
-            {
-                IsPersistent = rememberMe,
-                ExpiresUtc = DateTimeOffset.UtcNow.AddHours(8)
-            });
-    }
-
-    private static string NormalizeRole(string? role)
-    {
-        var upper = (role ?? "ADMIN").Trim().ToUpperInvariant();
-        return AllowedRoles.Contains(upper) ? upper : "ADMIN";
-    }
-
-    private IActionResult RedirectToLocal(string? returnUrl)
-    {
-        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
-        {
-            return Redirect(returnUrl);
-        }
-
-        return RedirectToAction("Index", "Attendance");
+        return $"/uploads/avatars/{fileName}";
     }
 }

@@ -1,210 +1,407 @@
-﻿@model Teacher_Attendance.Models.ViewModels.DashboardViewModel
-@{
-ViewData["Title"] = "Dashboard";
+﻿@using System.Globalization
+@using System.Security.Claims
+@using System.Text.Json
+@model Teacher_Attendance.Models.ViewModels.DashboardViewModel
 
-var departmentGroups = Model.Teachers
-.Where(t => !string.IsNullOrWhiteSpace(t.Department))
-.GroupBy(t => t.Department)
-.ToList();
-var deptCount = ViewBag.TotalDepartments is int dCount ? dCount : departmentGroups.Count;
-var absentCount = Math.Max(0, Model.TotalTeachers - Model.PresentCount - Model.LateCount - Model.PendingLeavesCount);
-var labels = Model.MonthlyReport.Select(m => m.FullName).ToList();
-var lateCounts = Model.MonthlyReport.Select(m => m.MonthlyLateCount).ToList();
-var presentPct = Model.TotalTeachers > 0
-? (int)Math.Round(Model.PresentCount * 100.0 / Model.TotalTeachers)
-: 0;
+@{
+    ViewData["Title"] = "Dashboard";
+
+    var departmentGroups = Model.Teachers
+        .Where(t => !string.IsNullOrWhiteSpace(t.Department))
+        .GroupBy(t => t.Department!.Trim(), StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    var deptCount = ViewBag.TotalDepartments is int dCount ? dCount : departmentGroups.Count;
+    var absentCount = Math.Max(0, Model.TotalTeachers - Model.PresentCount - Model.LateCount - Model.PendingLeavesCount);
+
+    var labels = Model.MonthlyReport.Select(m => m.FullName).ToList();
+    var lateCounts = Model.MonthlyReport.Select(m => m.MonthlyLateCount).ToList();
+    var breakdown = new[] { Model.PresentCount, Model.LateCount, Model.PendingLeavesCount, absentCount };
+
+    var presentPct = Model.TotalTeachers > 0
+        ? (int)Math.Round(Model.PresentCount * 100.0 / Model.TotalTeachers)
+        : 0;
+
+    var totalLateMonth = lateCounts.Sum();
+    var todayDisplay = DateTime.Today.ToString("MMM dd, yyyy", CultureInfo.InvariantCulture);
 }
 
 <style>
-    .dash-muted {
-        color: var(--text-muted, #a098ae);
+    .dash-shell {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
     }
 
-    .dash-indigo-link {
-        color: #c084fc;
+    .dash-muted {
+        color: var(--text-muted, #64748b);
     }
 
     .dash-hero {
-        background: var(--bg-card);
-        border: 1px solid var(--border-soft);
-        border-radius: 22px;
+        position: relative;
+        overflow: hidden;
+        background:
+            radial-gradient(circle at 92% 18%, rgba(168, 85, 247, 0.24), transparent 44%),
+            radial-gradient(circle at 12% 90%, rgba(232, 121, 249, 0.16), transparent 42%),
+            var(--bg-card, #ffffff);
+        border: 1px solid var(--border-soft, #e9d5ff);
+        border-radius: 24px;
         padding: 24px 26px;
+        box-shadow: 0 14px 34px rgba(88, 28, 135, 0.07);
+    }
+
+    .dash-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        background: rgba(147, 51, 234, 0.14);
+        color: #7e22ce;
+        border: 1px solid rgba(147, 51, 234, 0.28);
     }
 
     .dash-kpi {
-        background: var(--bg-card);
-        border: 1px solid var(--border-soft);
-        border-radius: 18px;
+        background: var(--bg-card, #ffffff);
+        border: 1px solid var(--border-soft, #e9d5ff);
+        border-radius: 20px;
         padding: 18px 20px;
+        transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+
+    .dash-kpi:hover {
+        transform: translateY(-2px);
+        border-color: rgba(168, 85, 247, 0.55);
+        box-shadow: 0 12px 26px rgba(126, 34, 206, 0.1);
+    }
+
+    .dash-kpi-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 17px;
+        background: rgba(147, 51, 234, 0.14);
+        color: #7e22ce;
+    }
+
+    .dash-progress {
+        height: 7px;
+        border-radius: 999px;
+        background: rgba(147, 51, 234, 0.14);
+        overflow: hidden;
+        margin-top: 12px;
+    }
+
+    .dash-progress-bar {
+        display: block;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #a855f7, #22c55e);
     }
 
     .dash-panel {
-        background: var(--bg-card);
-        border: 1px solid var(--border-soft);
-        border-radius: 20px;
-        padding: 20px;
+        background: var(--bg-card, #ffffff);
+        border: 1px solid var(--border-soft, #e9d5ff);
+        border-radius: 22px;
+        padding: 20px 22px;
+        box-shadow: 0 10px 26px rgba(15, 23, 42, 0.05);
     }
 
     .dash-chart-box {
-        height: 230px;
+        height: 245px;
+        position: relative;
+    }
+
+    .dash-search {
+        min-height: 36px;
+        max-width: 240px;
+        border-radius: 11px;
+        border: 1px solid var(--border-soft, #e9d5ff);
+        background: var(--bg-soft, #faf5ff);
+        color: var(--text-main, #1e1b4b);
+        padding: 6px 12px;
+        font-size: 13px;
+    }
+
+    .dash-search:focus {
+        outline: none;
+        border-color: #a855f7;
+        box-shadow: 0 0 0 0.2rem rgba(168, 85, 247, 0.16);
+    }
+
+    .dash-table {
+        --bs-table-bg: transparent;
+        --bs-table-color: var(--text-main, #1e1b4b);
+        --bs-table-border-color: var(--border-soft, #e9d5ff);
+        margin-bottom: 0;
+    }
+
+    .dash-table thead th {
+        background: var(--bg-soft, #faf5ff);
+        color: var(--text-muted, #64748b);
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        padding: 12px 14px;
+        white-space: nowrap;
+    }
+
+    .dash-table tbody td {
+        padding: 12px 14px;
+        vertical-align: middle;
+        border-bottom: 1px solid var(--border-soft, #e9d5ff);
+    }
+
+    .dash-late-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        background: rgba(245, 158, 11, 0.15);
+        color: #b45309;
+    }
+
+    .dash-late-pill[data-zero="true"] {
+        background: rgba(34, 197, 94, 0.14);
+        color: #15803d;
+    }
+
+    .dash-link {
+        color: #9333ea;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .dash-link:hover {
+        color: #7e22ce;
+        text-decoration: underline;
+    }
+
+    html[data-theme="dark"] .dash-hero {
+        background:
+            radial-gradient(circle at 92% 18%, rgba(168, 85, 247, 0.28), transparent 45%),
+            radial-gradient(circle at 12% 90%, rgba(232, 121, 249, 0.14), transparent 45%),
+            #1b1429;
+        border-color: #3f2f63;
+    }
+
+    html[data-theme="dark"] .dash-kpi,
+    html[data-theme="dark"] .dash-panel {
+        background: #1b1429;
+        border-color: #3f2f63;
+        color: #f3e8ff;
+    }
+
+    html[data-theme="dark"] .dash-kpi-icon,
+    html[data-theme="dark"] .dash-chip {
+        background: rgba(168, 85, 247, 0.22);
+        color: #e9d5ff;
+        border-color: rgba(196, 181, 253, 0.35);
+    }
+
+    html[data-theme="dark"] .dash-search {
+        background: #241a38;
+        border-color: #4c3a75;
+        color: #f3e8ff;
+    }
+
+    html[data-theme="dark"] .dash-table thead th {
+        background: #241a38;
+        color: #c4b5fd;
+    }
+
+    html[data-theme="dark"] .dash-late-pill {
+        background: rgba(251, 191, 36, 0.16);
+        color: #fbbf24;
+    }
+
+    html[data-theme="dark"] .dash-late-pill[data-zero="true"] {
+        background: rgba(74, 222, 128, 0.16);
+        color: #4ade80;
+    }
+
+    html[data-theme="dark"] .dash-link {
+        color: #d8b4fe;
     }
 </style>
 
-<div class="row g-4">
-    <div class="col-12">
-        <section class="dash-hero d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-            <div>
-                <h2 class="h4 fw-bold mb-1">Check your daily attendance &amp; schedules</h2>
-                <div class="small dash-muted">
-                    Active teachers across @deptCount departments &bull; @presentPct% present today
-                </div>
+<div class="dash-shell">
+    <!-- HERO -->
+    <section class="dash-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+                <span class="dash-chip"><i class="bi bi-calendar3"></i> @todayDisplay</span>
+                <span class="dash-chip"><i class="bi bi-activity"></i> @presentPct% Present Today</span>
             </div>
-            <a asp-controller="Attendance"
-               asp-action="ExportMonthlyReportCsv"
+            <h2 class="h4 fw-bold mb-1">Check your daily attendance &amp; schedules</h2>
+            <div class="small dash-muted">
+                Active teachers across <strong>@deptCount</strong> departments &bull; <strong>@totalLateMonth</strong> monthly late records
+            </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <a asp-controller="LeaveRequests" asp-action="Index" class="btn btn-outline-secondary rounded-pill px-3">
+                <i class="bi bi-journal-check me-1"></i> Leave Center
+            </a>
+            <a asp-controller="AttendanceReport"
+               asp-action="ExportAttendanceExcel"
                asp-route-year="@DateTime.Today.Year"
                asp-route-month="@DateTime.Today.Month"
                class="btn-portal-primary text-decoration-none">
-                <i class="bi bi-download"></i>
-                Export CSV
+                <i class="bi bi-file-earmark-excel"></i>
+                Export Excel
             </a>
-        </section>
+        </div>
+    </section>
 
-        <section class="row g-3 mb-4">
-            <div class="col-sm-6 col-xl-3">
-                <div class="dash-kpi h-100">
-                    <div class="small dash-muted">Total Teachers</div>
-                    <div class="fs-3 fw-bold mt-1">@Model.TotalTeachers+</div>
+    <!-- KPI BENTO -->
+    <section class="row g-3">
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-kpi h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <span class="small dash-muted fw-semibold">Total Teachers</span>
+                    <span class="dash-kpi-icon"><i class="bi bi-people"></i></span>
                 </div>
+                <div class="fs-3 fw-bold mt-2">@Model.TotalTeachers</div>
+                <div class="small dash-muted mt-1">Active roster</div>
             </div>
-            <div class="col-sm-6 col-xl-3">
-                <div class="dash-kpi h-100">
-                    <div class="small dash-muted">Present Today</div>
-                    <div class="fs-3 fw-bold mt-1">@Model.PresentCount+</div>
-                </div>
-            </div>
-            <div class="col-sm-6 col-xl-3">
-                <div class="dash-kpi h-100">
-                    <div class="small dash-muted">Pending Leaves</div>
-                    <div class="fs-3 fw-bold mt-1">@Model.PendingLeavesCount+</div>
-                </div>
-            </div>
-            <div class="col-sm-6 col-xl-3">
-                <div class="dash-kpi h-100">
-                    <div class="small dash-muted">Departments</div>
-                    <div class="fs-3 fw-bold mt-1">@deptCount+</div>
-                </div>
-            </div>
-        </section>
+        </div>
 
-        <section class="row g-4 mb-4">
-            <div class="col-lg-6">
-                <div class="dash-panel h-100">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-kpi h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <span class="small dash-muted fw-semibold">Present Today</span>
+                    <span class="dash-kpi-icon" style="color:#16a34a;background:rgba(22,163,74,0.14);"><i class="bi bi-check2-circle"></i></span>
+                </div>
+                <div class="fs-3 fw-bold mt-2 text-success">@Model.PresentCount</div>
+                <div class="dash-progress"><span class="dash-progress-bar" data-present-pct="@presentPct"></span></div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-kpi h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <span class="small dash-muted fw-semibold">Pending Leaves</span>
+                    <span class="dash-kpi-icon" style="color:#d97706;background:rgba(245,158,11,0.14);"><i class="bi bi-hourglass-split"></i></span>
+                </div>
+                <div class="fs-3 fw-bold mt-2 text-warning">@Model.PendingLeavesCount</div>
+                <div class="small dash-muted mt-1">Needs review</div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="dash-kpi h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <span class="small dash-muted fw-semibold">Departments</span>
+                    <span class="dash-kpi-icon"><i class="bi bi-building"></i></span>
+                </div>
+                <div class="fs-3 fw-bold mt-2">@deptCount</div>
+                <div class="small dash-muted mt-1">@Model.LateCount late today</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CHARTS -->
+    <section class="row g-4">
+        <div class="col-lg-7">
+            <div class="dash-panel h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
                         <h3 class="h6 fw-bold mb-0">Monthly Late Activity</h3>
-                        <span class="badge rounded-pill px-3 py-1" style="background: rgba(168,85,247,0.18); color: #d8b4fe;">PL/SQL</span>
+                        <div class="small dash-muted">Late days per teacher this month</div>
                     </div>
-                    <div class="dash-chart-box">
-                        <canvas id="monthlyLateChart"></canvas>
-                    </div>
+                    <span class="dash-chip">PL/SQL</span>
+                </div>
+                <div class="dash-chart-box">
+                    <canvas id="monthlyLateChart"></canvas>
                 </div>
             </div>
-            <div class="col-lg-6">
-                <div class="dash-panel h-100">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h3 class="h6 fw-bold mb-0">Today Breakdown</h3>
-                        <span class="small dash-muted">@presentPct%</span>
-                    </div>
-                    <div class="dash-chart-box">
-                        <canvas id="todayBreakdownChart"></canvas>
-                    </div>
-                </div>
-            </div>
-        </section>
+        </div>
 
-        <section class="dash-panel">
-            <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="col-lg-5">
+            <div class="dash-panel h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h3 class="h6 fw-bold mb-0">Today Breakdown</h3>
+                        <div class="small dash-muted">Attendance distribution</div>
+                    </div>
+                    <span class="small fw-bold dash-muted">@presentPct%</span>
+                </div>
+                <div class="dash-chart-box">
+                    <canvas id="todayBreakdownChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SUMMARY TABLE -->
+    <section class="dash-panel">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
                 <h3 class="h6 fw-bold mb-0">Teacher Monthly Summary</h3>
-                <a asp-controller="Teachers" asp-action="Index" class="small text-decoration-none dash-indigo-link">All teachers</a>
+                <div class="small dash-muted">Quick search by code, name, or department</div>
             </div>
-            <div class="table-responsive">
-                <table class="table align-middle mb-0">
-                    <thead>
-                    <tr class="small dash-muted">
-                        <th>Code</th>
-                        <th>Teacher</th>
-                        <th>Department</th>
-                        <th>Late Days</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    @foreach (var row in Model.MonthlyReport)
-                    {
+            <div class="d-flex align-items-center gap-2">
+                <input id="dashSummarySearch" type="search" class="dash-search" placeholder="Search teacher..." />
+                <a asp-controller="Teachers" asp-action="Index" class="small dash-link">All teachers</a>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table id="dashSummaryTable" class="table align-middle dash-table">
+                <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Teacher</th>
+                    <th>Department</th>
+                    <th>Late Days</th>
+                    <th class="text-end">Profile</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var row in Model.MonthlyReport)
+                {
+                    var isZero = row.MonthlyLateCount == 0;
                     <tr>
-                        <td class="fw-semibold">@row.TeacherCode</td>
-                        <td>@row.FullName</td>
-                        <td>@row.Department</td>
-                        <td>@row.MonthlyLateCount days</td>
+                        <td class="fw-bold" style="color:#9333ea;">@row.TeacherCode</td>
+                        <td class="fw-semibold">@row.FullName</td>
+                        <td class="dash-muted">@(string.IsNullOrWhiteSpace(row.Department) ? "-" : row.Department)</td>
+                        <td>
+                            <span class="dash-late-pill" data-zero="@(isZero ? "true" : "false")">
+                                @row.MonthlyLateCount @(row.MonthlyLateCount == 1 ? "day" : "days")
+                            </span>
+                        </td>
+                        <td class="text-end">
+                            <a asp-controller="Teachers"
+                               asp-action="Profile"
+                               asp-route-id="@row.TeacherId"
+                               class="small dash-link">
+                                View <i class="bi bi-arrow-right-short"></i>
+                            </a>
+                        </td>
                     </tr>
-                    }
-                    </tbody>
-                </table>
-            </div>
-        </section>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <div id="dashChartsData"
+         class="d-none"
+         data-labels="@JsonSerializer.Serialize(labels)"
+         data-late-counts="@JsonSerializer.Serialize(lateCounts)"
+         data-breakdown="@JsonSerializer.Serialize(breakdown)">
     </div>
 </div>
 
 @section Scripts {
-<script>
-    (function () {
-        const ChartCtor = window["Chart"];
-        if (typeof ChartCtor !== "function") return;
-
-        const lateCtx = document.getElementById("monthlyLateChart");
-        if (lateCtx) {
-            new ChartCtor(lateCtx, {
-                type: "line",
-                data: {
-                    labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(labels)),
-                    datasets: [{
-                        label: "Late Days",
-                        data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(lateCounts)),
-                        borderColor: "#c084fc",
-                        backgroundColor: "rgba(192, 132, 252, 0.16)",
-                        fill: true,
-                        tension: 0.4
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: { legend: { display: false } },
-                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
-                }
-            });
-        }
-
-        const breakdownCtx = document.getElementById("todayBreakdownChart");
-        if (breakdownCtx) {
-            new ChartCtor(breakdownCtx, {
-                type: "bar",
-                data: {
-                    labels: ["Present", "Late", "Leave", "Absent"],
-                    datasets: [{
-                        label: "Teachers",
-                        data: [@Model.PresentCount, @Model.LateCount, @Model.PendingLeavesCount, @absentCount],
-                        backgroundColor: ["#34d399", "#c084fc", "#a855f7", "#6366f1"],
-                        borderRadius: 10,
-                        maxBarThickness: 46
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: { legend: { display: false } },
-                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
-                }
-            });
-        }
-    })();
-</script>
+<script src="~/js/attendance-dashboard.js" asp-append-version="true"></script>
 }

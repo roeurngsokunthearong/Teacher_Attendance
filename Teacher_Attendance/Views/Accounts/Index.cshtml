@@ -1,10 +1,15 @@
-﻿@using System.Globalization
-@model IEnumerable<Teacher_Attendance.Models.Entities.UserAccount>
+﻿@using Teacher_Attendance.Models.Entities
+@model IEnumerable<UserAccount>
 
 @{
-ViewData["Title"] = "User Accounts";
-var items = Model?.ToList() ?? new List<Teacher_Attendance.Models.Entities.UserAccount>();
-var isAdmin = User.IsInRole("ADMIN");
+    ViewData["Title"] = "User Accounts";
+    var items = Model?.ToList() ?? [];
+    var isAdmin = User.IsInRole("ADMIN");
+    var editUserId = ViewBag.EditUserId as int?;
+    var availableTeachers = ViewBag.AvailableTeachers as List<Teacher> ?? [];
+    var allTeachers = ViewBag.AllTeachers as List<Teacher> ?? availableTeachers;
+    var successMsg = TempData["Success"] as string;
+    var errorMsg = TempData["Error"] as string;
 }
 
 <style>
@@ -16,22 +21,22 @@ var isAdmin = User.IsInRole("ADMIN");
         padding: 24px;
     }
 
-    .acc-header {
-        margin-bottom: 20px;
+    .btn-purple-primary {
+        background: linear-gradient(135deg, #7c3aed 0%, #9333ea 55%, #c026d3 100%);
+        color: #ffffff;
+        border: none;
+        border-radius: 12px;
+        height: 40px;
+        padding: 0 18px;
+        font-size: 14px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        box-shadow: 0 8px 18px rgba(147, 51, 234, 0.28);
     }
 
-    .acc-title {
-        font-size: 20px;
-        font-weight: 800;
-        color: var(--text-main);
-        margin: 0;
-    }
-
-    .acc-subtitle {
-        font-size: 13.5px;
-        color: var(--text-muted);
-        margin: 4px 0 0;
-    }
+    .btn-purple-primary:hover { color: #ffffff; }
 
     .acc-table-wrap {
         border: 1px solid var(--border-soft);
@@ -40,10 +45,7 @@ var isAdmin = User.IsInRole("ADMIN");
         background: var(--bg-card);
     }
 
-    .acc-table {
-        min-width: 860px;
-        margin-bottom: 0;
-    }
+    .acc-table { min-width: 920px; margin-bottom: 0; }
 
     .acc-table thead th {
         background: var(--bg-soft);
@@ -58,249 +60,418 @@ var isAdmin = User.IsInRole("ADMIN");
     }
 
     .acc-table tbody td {
-        padding: 15px 16px;
+        padding: 14px 16px;
         color: var(--text-main);
         font-size: 14px;
         border-bottom: 1px solid var(--border-soft);
         vertical-align: middle;
     }
 
-    .acc-table tbody tr:hover {
-        background: var(--bg-soft);
-    }
-
-    .acc-table tbody tr:last-child td {
-        border-bottom: none;
-    }
-
-    .acc-id {
-        font-weight: 800;
-        color: var(--text-main);
-    }
-
     .acc-avatar {
-        width: 42px;
-        height: 42px;
+        width: 40px;
+        height: 40px;
         border-radius: 999px;
         object-fit: cover;
-        border: 1.5px solid var(--border-soft);
+        border: 1px solid var(--border-soft);
         background: var(--bg-soft);
     }
 
     .acc-role-badge {
         display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 5px 14px;
+        padding: 5px 12px;
         border-radius: 999px;
-        font-size: 11.5px;
+        font-size: 12px;
         font-weight: 800;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-        white-space: nowrap;
+        background: rgba(147, 51, 234, 0.14);
+        color: #7e22ce;
+        border: 1px solid rgba(147, 51, 234, 0.3);
     }
 
-    .acc-role-badge.role-admin {
-        background: #06b6d4;
-        color: #ffffff;
-    }
-
-    .acc-role-badge.role-teacher,
-    .acc-role-badge.role-hr {
-        background: #0ea5e9;
-        color: #ffffff;
-    }
-
-    .acc-status-badge {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 5px 14px;
+    .acc-status-btn {
+        padding: 5px 12px;
         border-radius: 999px;
-        font-size: 11.5px;
+        font-size: 12px;
         font-weight: 800;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-        white-space: nowrap;
+        border: 1px solid transparent;
+        cursor: pointer;
     }
 
-    .acc-status-badge.status-active {
-        background: rgba(22, 163, 74, 0.14);
-        color: #15803d;
-        border: 1px solid rgba(22, 163, 74, 0.28);
-    }
+    /* ReSharper disable once CssUnusedSymbol */
+    .status-active { background: rgba(22, 163, 74, 0.14); color: #15803d; border-color: rgba(22, 163, 74, 0.28); }
+    /* ReSharper disable once CssUnusedSymbol */
+    .status-inactive { background: rgba(220, 38, 38, 0.14); color: #dc2626; border-color: rgba(220, 38, 38, 0.28); }
 
-    .acc-status-badge.status-inactive {
-        background: rgba(220, 38, 38, 0.14);
-        color: #dc2626;
-        border: 1px solid rgba(220, 38, 38, 0.28);
-    }
-
-    html[data-theme="dark"] .acc-status-badge.status-active {
-        color: #4ade80;
-    }
-
-    html[data-theme="dark"] .acc-status-badge.status-inactive {
-        color: #f87171;
-    }
-
-    .acc-action-group {
-        display: inline-flex;
-        align-items: center;
-        justify-content: flex-end;
-        flex-wrap: nowrap;
-        gap: 8px;
-    }
-
-    .acc-btn-edit,
-    .acc-btn-delete {
-        height: 36px;
-        min-height: 36px;
-        padding: 0 14px;
-        border-radius: 10px;
-        font-size: 13px;
-        font-weight: 700;
-        line-height: 1;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        background: var(--bg-card);
-        white-space: nowrap;
-        transition: all 0.16s ease;
-    }
-
-    .acc-btn-edit {
-        color: #2563eb;
-        border: 1px solid rgba(37, 99, 235, 0.36);
-    }
-
-    html[data-theme="dark"] .acc-btn-edit {
-        color: #e879f9;
-        border-color: rgba(232, 121, 249, 0.36);
-    }
-
-    .acc-btn-edit:hover {
-        background: rgba(37, 99, 235, 0.08);
-        border-color: #2563eb;
-    }
-
-    html[data-theme="dark"] .acc-btn-edit:hover {
-        background: rgba(232, 121, 249, 0.14);
-        border-color: #e879f9;
-    }
-
-    .acc-btn-delete {
-        color: #dc2626;
-        border: 1px solid rgba(220, 38, 38, 0.36);
-    }
-
-    html[data-theme="dark"] .acc-btn-delete {
-        color: #f87171;
-        border-color: rgba(248, 113, 113, 0.36);
-    }
-
-    .acc-btn-delete:hover {
-        background: rgba(220, 38, 38, 0.08);
-        border-color: #dc2626;
-    }
+    .acc-modal-content { background: var(--bg-card); color: var(--text-main); border-radius: 20px; }
+    .acc-label { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--text-muted); margin-bottom: 5px; display: block; }
+    .acc-control { border-radius: 12px; border: 1px solid var(--border-soft); background: var(--bg-card); color: var(--text-main); min-height: 42px; }
 </style>
 
 <section class="acc-surface">
-    <div class="acc-header d-flex flex-wrap justify-content-between align-items-center gap-3">
-        <div>
-            <h2 class="acc-title">User Accounts</h2>
-            <p class="acc-subtitle">Manage all system accounts and roles</p>
+    @if (!string.IsNullOrWhiteSpace(successMsg))
+    {
+        <div class="alert alert-success alert-dismissible fade show mb-3" role="alert">
+            @successMsg
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(errorMsg))
+    {
+        <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
+            @errorMsg
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h2 class="fw-bold m-0">User Accounts</h2>
+            <p class="text-muted small m-0">Manage accounts and verify which teacher owns each TEACHER account</p>
+        </div>
+
+        @if (isAdmin)
+        {
+            <button type="button" class="btn-purple-primary" data-bs-toggle="modal" data-bs-target="#createUserModal">
+                <i class="bi bi-person-plus-fill"></i> Add User
+            </button>
+        }
     </div>
 
     <div class="table-responsive acc-table-wrap">
         <table class="table align-middle acc-table">
             <thead>
-            <tr>
-                <th>ID</th>
-                <th>Photo</th>
-                <th>Username</th>
-                <th>Full Name</th>
-                <th>Role</th>
-                <th>Status</th>
-                @if (isAdmin)
-                {
-                <th class="text-end">Actions</th>
-                }
-            </tr>
+                <tr>
+                    <th>ID</th>
+                    <th>Photo</th>
+                    <th>Username</th>
+                    <th>Full Name</th>
+                    <th>Linked Teacher (Gmail)</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    @if (isAdmin) { <th class="text-end">Actions</th> }
+                </tr>
             </thead>
             <tbody>
-            @if (items.Count == 0)
-            {
-            <tr>
-                <td colspan="@(isAdmin ? 7 : 6)" class="text-center py-5" style="color: var(--text-muted);">
-                    No user accounts found.
-                </td>
-            </tr>
-            }
-            else
-            {
-            @foreach (var u in items)
-            {
-            var role = (u.Role ?? "TEACHER").ToUpperInvariant();
-            var isActive = u.IsActive == 1;
-            var roleCss = role == "ADMIN" ? "role-admin" : (role == "HR" ? "role-hr" : "role-teacher");
-            var statusCss = isActive ? "status-active" : "status-inactive";
-            var statusText = isActive ? "ACTIVE" : "INACTIVE";
-
-            <tr>
-                <td><span class="acc-id">#@u.UserId</span></td>
-                <td>
-                    @if (!string.IsNullOrWhiteSpace(u.PhotoPath))
-                    {
-                    <img src="@u.PhotoPath" alt="@u.FullName" class="acc-avatar" />
-                    }
-                    else
-                    {
-                    <div class="acc-avatar d-inline-flex align-items-center justify-content-center" style="color: #f59e0b;">
-                        <i class="bi bi-person-fill fs-5"></i>
-                    </div>
-                    }
-                </td>
-                <td class="fw-bold">@u.Username</td>
-                <td>@u.FullName</td>
-                <td>
-                    <span class="acc-role-badge @roleCss">@role</span>
-                </td>
-                <td>
-                    <span class="acc-status-badge @statusCss">@statusText</span>
-                </td>
-                @if (isAdmin)
+                @foreach (var u in items)
                 {
-                <td class="text-end">
-                    <div class="acc-action-group">
-                        <a asp-controller="Accounts"
-                           asp-action="Edit"
-                           asp-route-id="@u.UserId"
-                           class="btn acc-btn-edit">
-                            <i class="bi bi-pencil-square"></i>
-                            Edit
-                        </a>
-
-                        <form asp-controller="Accounts"
-                              asp-action="DeleteUser"
-                              method="post"
-                              class="d-inline"
-                              onsubmit="return confirm('តើអ្នកប្រាកដជាចង់លុបគណនី @u.Username មែនទេ?');">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="userId" value="@u.UserId" />
-                            <button type="submit" class="btn acc-btn-delete">
-                                <i class="bi bi-trash3"></i>
-                                Delete
-                            </button>
-                        </form>
-                    </div>
-                </td>
+                    var role = string.Equals(u.Role, "ADMIN", StringComparison.OrdinalIgnoreCase) ? "ADMIN" : "TEACHER";
+                    var isActive = u.IsActive == 1;
+                    <tr>
+                        <td class="fw-bold" style="color:#9333ea;">#@u.UserId</td>
+                        <td>
+                            @if (!string.IsNullOrWhiteSpace(u.PhotoPath))
+                            {
+                                <img src="@u.PhotoPath" alt="@u.FullName" class="acc-avatar" />
+                            }
+                            else
+                            {
+                                <div class="acc-avatar d-inline-flex align-items-center justify-content-center">
+                                    <i class="bi bi-person-fill"></i>
+                                </div>
+                            }
+                        </td>
+                        <td class="fw-bold">@u.Username</td>
+                        <td>@u.FullName</td>
+                        <td>
+                            @if (u.Teacher is not null)
+                            {
+                                <div class="fw-semibold">@u.Teacher.TeacherCode - @u.Teacher.FullName</div>
+                                <div class="small text-muted">@u.Teacher.Gmail</div>
+                            }
+                            else if (role == "ADMIN")
+                            {
+                                <span class="text-muted small">System Admin</span>
+                            }
+                            else
+                            {
+                                <span class="text-danger small">Unlinked</span>
+                            }
+                        </td>
+                        <td><span class="acc-role-badge">@role</span></td>
+                        <td>
+                            @if (isAdmin)
+                            {
+                                <form asp-controller="Accounts" asp-action="ToggleStatus" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="userId" value="@u.UserId" />
+                                    <button type="submit" class="acc-status-btn @(isActive ? "status-active" : "status-inactive")">
+                                        @(isActive ? "ACTIVE" : "INACTIVE")
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <span class="acc-status-btn @(isActive ? "status-active" : "status-inactive")">
+                                    @(isActive ? "ACTIVE" : "INACTIVE")
+                                </span>
+                            }
+                        </td>
+                        @if (isAdmin)
+                        {
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-2">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary js-edit-user"
+                                            data-user-id="@u.UserId"
+                                            data-username="@u.Username"
+                                            data-fullname="@u.FullName"
+                                            data-role="@role"
+                                            data-teacherid="@(u.TeacherId?.ToString() ?? string.Empty)"
+                                            data-gmail="@(u.Teacher?.Gmail ?? string.Empty)"
+                                            data-isactive="@(isActive ? "1" : "0")">
+                                        Edit
+                                    </button>
+                                    <form asp-controller="Accounts" asp-action="DeleteUser" method="post" class="d-inline"
+                                          onsubmit="return confirm('លុបគណនី @u.Username មែនទេ?');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="userId" value="@u.UserId" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        }
+                    </tr>
                 }
-            </tr>
-            }
-            }
             </tbody>
         </table>
     </div>
 </section>
+
+@if (isAdmin)
+{
+    <datalist id="teacherGmailList">
+        @foreach (var t in allTeachers)
+        {
+            if (!string.IsNullOrWhiteSpace(t.Gmail))
+            {
+                <option value="@t.Gmail">@t.TeacherCode - @t.FullName</option>
+            }
+        }
+    </datalist>
+
+    <div class="modal fade" id="createUserModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content acc-modal-content">
+                <form id="createUserForm" asp-controller="Accounts" asp-action="CreateUser" method="post" enctype="multipart/form-data" autocomplete="off">
+                    @Html.AntiForgeryToken()
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold">Add New User Account</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body d-flex flex-column gap-3">
+                        <div>
+                            <label class="acc-label" for="createUsername">Username</label>
+                            <input id="createUsername" type="text" name="username" class="form-control acc-control" autocomplete="off" required />
+                        </div>
+                        <div>
+                            <label class="acc-label" for="createFullName">Full Name</label>
+                            <input id="createFullName" type="text" name="fullName" class="form-control acc-control" autocomplete="off" />
+                        </div>
+                        <div>
+                            <label class="acc-label" for="createPassword">Password (min 6 chars)</label>
+                            <input id="createPassword" type="password" name="password" class="form-control acc-control" autocomplete="new-password" minlength="6" required />
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="acc-label" for="createRole">Role</label>
+                                <select id="createRole" name="role" class="form-select acc-control">
+                                    <option value="TEACHER" selected>TEACHER</option>
+                                    <option value="ADMIN">ADMIN</option>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="acc-label" for="createIsActive">Status</label>
+                                <select id="createIsActive" name="isActive" class="form-select acc-control">
+                                    <option value="1" selected>ACTIVE</option>
+                                    <option value="0">INACTIVE</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="createTeacherWrap">
+                            <label class="acc-label" for="createTeacherId">Link Teacher (Required for TEACHER)</label>
+                            <select id="createTeacherId" name="teacherId" class="form-select acc-control">
+                                <option value="">-- Select Teacher --</option>
+                                @foreach (var t in availableTeachers)
+                                {
+                                    <option value="@t.TeacherId">@t.TeacherCode - @t.FullName (@t.Gmail)</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="acc-label" for="createPhoto">Photo (Optional)</label>
+                            <input id="createPhoto" type="file" name="photo" accept="image/*" class="form-control acc-control" />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn-purple-primary">Create User</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="editUserModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content acc-modal-content">
+                <form asp-controller="Accounts" asp-action="UpdateUser" method="post" enctype="multipart/form-data" autocomplete="off">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="editUserId" name="userId" />
+                    <input type="hidden" id="editTeacherId" name="teacherId" />
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold">Edit User Account <span id="editUserBadge" class="text-muted small"></span></h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body d-flex flex-column gap-3">
+                        <div>
+                            <label class="acc-label" for="editUsername">Username</label>
+                            <input id="editUsername" type="text" name="username" class="form-control acc-control" required />
+                        </div>
+                        <div>
+                            <label class="acc-label" for="editFullName">Full Name</label>
+                            <input id="editFullName" type="text" name="fullName" class="form-control acc-control" required />
+                        </div>
+                        <div>
+                            <label class="acc-label" for="editPassword">New Password (Optional)</label>
+                            <input id="editPassword" type="password" name="password" class="form-control acc-control" minlength="6" />
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="acc-label" for="editRole">Role</label>
+                                <select id="editRole" name="role" class="form-select acc-control">
+                                    <option value="TEACHER">TEACHER</option>
+                                    <option value="ADMIN">ADMIN</option>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="acc-label" for="editIsActive">Status</label>
+                                <select id="editIsActive" name="isActive" class="form-select acc-control">
+                                    <option value="1">ACTIVE</option>
+                                    <option value="0">INACTIVE</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="editTeacherWrap">
+                            <label class="acc-label" for="editTeacherGmail">Linked Teacher Gmail</label>
+                            <input id="editTeacherGmail"
+                                   type="email"
+                                   name="teacherGmail"
+                                   list="teacherGmailList"
+                                   class="form-control acc-control"
+                                   placeholder="teacher@gmail.com" />
+                        </div>
+                        <div>
+                            <label class="acc-label" for="editPhoto">Replace Photo (Optional)</label>
+                            <input id="editPhoto" type="file" name="photo" accept="image/*" class="form-control acc-control" />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn-purple-primary">Save Changes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+<script>
+(function () {
+    const createRole = document.getElementById("createRole");
+    const createTeacherWrap = document.getElementById("createTeacherWrap");
+    const createForm = document.getElementById("createUserForm");
+    const createUsername = document.getElementById("createUsername");
+    const createPassword = document.getElementById("createPassword");
+    const editRoleEl = document.getElementById("editRole");
+
+    function setDisplay(el, value) {
+        if (el instanceof HTMLElement) {
+            el.style.setProperty("display", value);
+        }
+    }
+
+    function setInputValue(el, value) {
+        if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) {
+            el.value = value;
+        }
+    }
+
+    function toggleCreateTeacher() {
+        if (!(createRole instanceof HTMLSelectElement)) return;
+        setDisplay(createTeacherWrap, createRole.value === "TEACHER" ? "block" : "none");
+    }
+
+    function toggleEditTeacher() {
+        if (!(editRoleEl instanceof HTMLSelectElement)) return;
+        const isTeacher = editRoleEl.value === "TEACHER";
+        setDisplay(document.getElementById("editTeacherWrap"), isTeacher ? "block" : "none");
+        if (!isTeacher) {
+            setInputValue(document.getElementById("editTeacherGmail"), "");
+            setInputValue(document.getElementById("editTeacherId"), "");
+        }
+    }
+
+    if (createRole instanceof HTMLSelectElement) {
+        createRole.addEventListener("change", toggleCreateTeacher);
+    }
+    if (editRoleEl instanceof HTMLSelectElement) {
+        editRoleEl.addEventListener("change", toggleEditTeacher);
+    }
+
+    const createModalEl = document.getElementById("createUserModal");
+    if (createModalEl) {
+        createModalEl.addEventListener("show.bs.modal", function () {
+            if (createForm instanceof HTMLFormElement) {
+                createForm.reset();
+            }
+            setInputValue(createUsername, "");
+            setInputValue(createPassword, "");
+            toggleCreateTeacher();
+        });
+    }
+
+    function openEdit(btn) {
+        if (!(btn instanceof HTMLElement)) return;
+
+        const uid = btn.dataset.userId || "";
+        const role = btn.dataset.role || "TEACHER";
+
+        setInputValue(document.getElementById("editUserId"), uid);
+        setInputValue(document.getElementById("editTeacherId"), btn.dataset.teacherid || "");
+        setInputValue(document.getElementById("editUsername"), btn.dataset.username || "");
+        setInputValue(document.getElementById("editFullName"), btn.dataset.fullname || "");
+        setInputValue(document.getElementById("editPassword"), "");
+        setInputValue(editRoleEl, role);
+        setInputValue(document.getElementById("editTeacherGmail"), btn.dataset.gmail || "");
+        setInputValue(document.getElementById("editIsActive"), btn.dataset.isactive || "1");
+
+        const badgeEl = document.getElementById("editUserBadge");
+        if (badgeEl instanceof HTMLElement) {
+            badgeEl.textContent = uid ? `#${uid}` : "";
+        }
+
+        toggleEditTeacher();
+
+        const editModalEl = document.getElementById("editUserModal");
+        const bs = window.bootstrap;
+        if (editModalEl && bs && bs.Modal) {
+            bs.Modal.getOrCreateInstance(editModalEl).show();
+        }
+    }
+
+    document.querySelectorAll(".js-edit-user").forEach(function (b) {
+        b.addEventListener("click", function () {
+            openEdit(b);
+        });
+    });
+
+    const autoId = "@(editUserId?.ToString() ?? string.Empty)";
+    if (autoId) {
+        const target = document.querySelector(`.js-edit-user[data-user-id="${autoId}"]`);
+        if (target) {
+            openEdit(target);
+        }
+    }
+})();
+</script>
+}

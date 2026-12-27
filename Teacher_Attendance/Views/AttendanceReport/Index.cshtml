@@ -1,0 +1,447 @@
+﻿@using System.Globalization
+@model IEnumerable<Teacher_Attendance.Models.Entities.Teacher>
+@{
+    ViewData["Title"] = "Reports / Exports";
+    var today = DateTime.Today;
+    var inv = CultureInfo.InvariantCulture;
+
+    var defaultFrom = new DateTime(today.Year, today.Month, 1);
+    var defaultTo = today;
+
+    DateTime ParseViewBagDate(object? raw, DateTime fallback)
+    {
+        if (raw is DateTime dt)
+        {
+            return dt.Date;
+        }
+
+        var text = Convert.ToString(raw, inv);
+        if (!string.IsNullOrWhiteSpace(text) &&
+            DateTime.TryParse(text, inv, DateTimeStyles.None, out var parsed))
+        {
+            return parsed.Date;
+        }
+
+        return fallback.Date;
+    }
+
+    var fromDate = ParseViewBagDate((object?)ViewBag.FromDate, defaultFrom);
+    var toDate = ParseViewBagDate((object?)ViewBag.ToDate, defaultTo);
+
+    if (toDate < fromDate)
+    {
+        (fromDate, toDate) = (toDate, fromDate);
+    }
+
+    var fromDateStr = fromDate.ToString("yyyy-MM-dd", inv);
+    var toDateStr = toDate.ToString("yyyy-MM-dd", inv);
+
+    var teachers = Model.ToList();
+    var morningCount = teachers.Count(t => string.Equals(t.ShiftName, "Morning", StringComparison.OrdinalIgnoreCase));
+    var afternoonCount = teachers.Count(t => string.Equals(t.ShiftName, "Afternoon", StringComparison.OrdinalIgnoreCase));
+
+    var rangeLabel = fromDate == toDate
+        ? fromDate.ToString("MM/dd/yyyy", inv)
+        : $"{fromDate.ToString("MM/dd/yyyy", inv)} → {toDate.ToString("MM/dd/yyyy", inv)}";
+}
+
+<style>
+    .rep-shell {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        color: #1e1b4b;
+    }
+
+    .rep-hero,
+    .rep-kpi,
+    .rep-panel {
+        border-radius: 22px;
+        border: 1px solid #e9d5ff;
+        background: #ffffff;
+        box-shadow: 0 12px 28px rgba(88, 28, 135, 0.06);
+    }
+
+    .rep-hero {
+        border-radius: 24px;
+        padding: 22px 24px;
+        background:
+            radial-gradient(circle at 92% 18%, rgba(168, 85, 247, 0.22), transparent 45%),
+            radial-gradient(circle at 12% 90%, rgba(59, 130, 246, 0.12), transparent 42%),
+            #ffffff;
+    }
+
+    .rep-kpi {
+        border-radius: 20px;
+        padding: 18px 20px;
+        transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+
+    .rep-kpi:hover {
+        transform: translateY(-2px);
+        border-color: rgba(168, 85, 247, 0.65);
+    }
+
+    .rep-panel {
+        padding: 20px 22px;
+    }
+
+    .rep-muted {
+        color: #64748b !important;
+    }
+
+    .rep-date-group {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .rep-date-label {
+        font-size: 11px;
+        font-weight: 700;
+        color: #1e1b4b;
+        letter-spacing: 0.02em;
+        padding-left: 2px;
+    }
+
+    .rep-control {
+        min-height: 40px;
+        border-radius: 13px;
+        border: 1px solid #e9d5ff;
+        background: #f5f3ff;
+        color: #1e1b4b;
+        font-size: 13px;
+        padding: 7px 13px;
+    }
+
+    .rep-control:focus {
+        outline: none;
+        border-color: #a855f7;
+        box-shadow: 0 0 0 0.2rem rgba(168, 85, 247, 0.22);
+    }
+
+    .rep-table {
+        --bs-table-bg: transparent;
+        --bs-table-color: #1e1b4b;
+        --bs-table-hover-bg: rgba(147, 51, 234, 0.05);
+        --bs-table-hover-color: #1e1b4b;
+        --bs-table-border-color: #e9d5ff;
+        margin-bottom: 0;
+    }
+
+    .rep-table thead th {
+        background: #f8f5ff;
+        color: #64748b;
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        padding: 12px 14px;
+        border-bottom: 1px solid #e9d5ff;
+        white-space: nowrap;
+    }
+
+    .rep-table tbody td {
+        padding: 12px 14px;
+        vertical-align: middle;
+        border-bottom: 1px solid #e9d5ff;
+    }
+
+    .rep-code {
+        color: #7e22ce;
+        font-weight: 700;
+    }
+
+    html[data-theme="dark"] .rep-shell,
+    html[data-bs-theme="dark"] .rep-shell {
+        color: #f5f3ff;
+    }
+
+    html[data-theme="dark"] .rep-hero,
+    html[data-bs-theme="dark"] .rep-hero {
+        border-color: #3d2c66;
+        background:
+            radial-gradient(circle at 92% 18%, rgba(168, 85, 247, 0.22), transparent 45%),
+            radial-gradient(circle at 12% 90%, rgba(59, 130, 246, 0.12), transparent 42%),
+            #191229;
+        box-shadow: 0 16px 34px rgba(0, 0, 0, 0.42);
+    }
+
+    html[data-theme="dark"] .rep-kpi,
+    html[data-bs-theme="dark"] .rep-kpi,
+    html[data-theme="dark"] .rep-panel,
+    html[data-bs-theme="dark"] .rep-panel {
+        border-color: #3d2c66;
+        background: #191229;
+        box-shadow: 0 16px 34px rgba(0, 0, 0, 0.42);
+    }
+
+    html[data-theme="dark"] .rep-muted,
+    html[data-bs-theme="dark"] .rep-muted {
+        color: #c4b5fd !important;
+    }
+
+    html[data-theme="dark"] .rep-date-label,
+    html[data-bs-theme="dark"] .rep-date-label {
+        color: #f5f3ff;
+    }
+
+    html[data-theme="dark"] .rep-control,
+    html[data-bs-theme="dark"] .rep-control {
+        border-color: #3d2c66;
+        background: #23193b;
+        color: #f5f3ff;
+    }
+
+    html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
+    html[data-bs-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
+        filter: invert(1) brightness(1.2);
+        opacity: 0.85;
+    }
+
+    html[data-theme="dark"] .rep-table,
+    html[data-bs-theme="dark"] .rep-table {
+        --bs-table-color: #f5f3ff;
+        --bs-table-hover-bg: rgba(168, 85, 247, 0.14);
+        --bs-table-hover-color: #f5f3ff;
+        --bs-table-border-color: #3d2c66;
+    }
+
+    html[data-theme="dark"] .rep-table thead th,
+    html[data-bs-theme="dark"] .rep-table thead th {
+        background: #221738;
+        color: #c4b5fd;
+        border-bottom: 1px solid #3d2c66;
+    }
+
+    html[data-theme="dark"] .rep-table tbody td,
+    html[data-bs-theme="dark"] .rep-table tbody td {
+        border-bottom: 1px solid #3d2c66;
+    }
+
+    html[data-theme="dark"] .rep-code,
+    html[data-bs-theme="dark"] .rep-code {
+        color: #e9d5ff;
+    }
+
+    .rep-avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 11px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 12px;
+        color: #ffffff;
+        background: linear-gradient(135deg, #ec4899 0%, #a855f7 60%, #7c3aed 100%);
+        flex-shrink: 0;
+    }
+
+    .btn-word {
+        background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+        color: #ffffff;
+        border: none;
+        border-radius: 12px;
+        padding: 9px 16px;
+        font-size: 13px;
+        font-weight: 700;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        box-shadow: 0 8px 18px rgba(37, 99, 235, 0.28);
+        white-space: nowrap;
+    }
+
+    .btn-word:hover {
+        color: #ffffff;
+        opacity: 0.94;
+    }
+
+    .btn-word-sm {
+        padding: 5px 12px;
+        font-size: 12px;
+        border-radius: 9px;
+    }
+</style>
+
+<div class="rep-shell">
+    <section class="rep-hero d-flex flex-wrap justify-content-between align-items-end gap-3">
+        <div>
+            <h2 class="h4 fw-bold mb-1">BELTEI Attendance Reports</h2>
+            <div class="small rep-muted">
+                ជ្រើសរើសថ្ងៃ ដើម្បី Export របាយការណ៍រួម ឬ <strong>គ្រូម្នាក់ៗ</strong>
+            </div>
+        </div>
+
+        <form method="get" class="d-flex align-items-end gap-2 flex-wrap">
+            <div class="rep-date-group">
+                <label for="fromDate" class="rep-date-label">From Date</label>
+                <input id="fromDate"
+                       type="date"
+                       name="fromDate"
+                       value="@fromDateStr"
+                       class="rep-control"
+                       style="width:155px;" />
+            </div>
+
+            <div class="rep-date-group">
+                <label for="toDate" class="rep-date-label">To Date</label>
+                <input id="toDate"
+                       type="date"
+                       name="toDate"
+                       value="@toDateStr"
+                       class="rep-control"
+                       style="width:155px;" />
+            </div>
+
+            <button type="submit" class="rep-control px-3 fw-semibold d-inline-flex align-items-center gap-2">
+                <i class="bi bi-funnel"></i> Filter
+            </button>
+
+            <a asp-controller="AttendanceReport"
+               asp-action="ExportAttendanceExcel"
+               asp-route-fromDate="@fromDateStr"
+               asp-route-toDate="@toDateStr"
+               asp-route-year="@fromDate.Year"
+               asp-route-month="@fromDate.Month"
+               class="btn-portal-primary">
+                <i class="bi bi-file-earmark-excel"></i> Export Excel (.xlsx)
+            </a>
+
+            <a asp-controller="AttendanceReport"
+               asp-action="ExportAttendanceWord"
+               asp-route-fromDate="@fromDateStr"
+               asp-route-toDate="@toDateStr"
+               asp-route-year="@fromDate.Year"
+               asp-route-month="@fromDate.Month"
+               class="btn-word">
+                <i class="bi bi-file-earmark-word"></i> Export Word (.docx)
+            </a>
+        </form>
+    </section>
+
+    <section class="row g-3">
+        <div class="col-md-4">
+            <div class="rep-kpi">
+                <div class="small rep-muted fw-semibold">Active Teachers</div>
+                <div class="fs-3 fw-bold mt-1">@teachers.Count</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="rep-kpi">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="small rep-muted fw-semibold">Morning Shift</span>
+                    <i class="bi bi-brightness-high" style="color:#38bdf8;"></i>
+                </div>
+                <div class="fs-3 fw-bold mt-1" style="color:#38bdf8;">@morningCount</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="rep-kpi">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="small rep-muted fw-semibold">Afternoon Shift</span>
+                    <i class="bi bi-sunset" style="color:#fbbf24;"></i>
+                </div>
+                <div class="fs-3 fw-bold mt-1" style="color:#fbbf24;">@afternoonCount</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="rep-panel">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="fw-bold">Teacher Export List (@rangeLabel)</div>
+            <div class="position-relative" style="width:250px;">
+                <i class="bi bi-search rep-muted" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:13px;"></i>
+                <input id="reportSearch"
+                       type="search"
+                       class="rep-control w-100"
+                       style="padding-left:34px;"
+                       placeholder="Filter teacher..." />
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table id="reportTable" class="table table-hover align-middle rep-table">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Full Name</th>
+                        <th>Department</th>
+                        <th>Shift</th>
+                        <th>Status</th>
+                        <th class="text-end">Individual Word</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (teachers.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center rep-muted py-4">No active teachers found.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var t in teachers)
+                        {
+                            var initial = !string.IsNullOrWhiteSpace(t.FullName)
+                                ? t.FullName.Trim()[..1].ToUpperInvariant()
+                                : "T";
+                            var isActive = string.Equals(t.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase);
+
+                            <tr>
+                                <td class="rep-code">@t.TeacherCode</td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="rep-avatar">@initial</span>
+                                        <span class="fw-semibold">@t.FullName</span>
+                                    </div>
+                                </td>
+                                <td class="rep-muted">@(string.IsNullOrWhiteSpace(t.Department) ? "-" : t.Department)</td>
+                                <td>@(string.IsNullOrWhiteSpace(t.ShiftName) ? "-" : t.ShiftName)</td>
+                                <td>
+                                    <span class="badge rounded-pill @(isActive ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary") px-3 py-2">
+                                        @(string.IsNullOrWhiteSpace(t.Status) ? "UNKNOWN" : t.Status)
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    <a asp-controller="AttendanceReport"
+                                       asp-action="ExportTeacherWord"
+                                       asp-route-teacherId="@t.TeacherId"
+                                       asp-route-fromDate="@fromDateStr"
+                                       asp-route-toDate="@toDateStr"
+                                       asp-route-year="@fromDate.Year"
+                                       asp-route-month="@fromDate.Month"
+                                       class="btn-word btn-word-sm">
+                                        <i class="bi bi-file-earmark-word"></i> Word
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<script>
+    (() => {
+        const searchEl = document.getElementById("reportSearch");
+        const tableRows = Array.from(document.querySelectorAll("#reportTable tbody tr"));
+        if (!(searchEl instanceof HTMLInputElement) || tableRows.length === 0) {
+            return;
+        }
+
+        const filterRows = () => {
+            const query = searchEl.value.trim().toLowerCase();
+            for (const row of tableRows) {
+                const rowText = (row.textContent || "").toLowerCase();
+                row.style.display = query === "" || rowText.includes(query) ? "" : "none";
+            }
+        };
+
+        searchEl.addEventListener("input", filterRows);
+    })();
+</script>

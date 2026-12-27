@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using Teacher_Attendance.Models;
 using Teacher_Attendance.Services;
@@ -6,6 +5,7 @@ using Teacher_Attendance.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddHttpContextAccessor();
 
 var oracleConnectionString = builder.Configuration.GetConnectionString("OracleConnection")
                              ?? builder.Configuration.GetConnectionString("OracleDb");
@@ -19,8 +19,9 @@ builder.Services.AddDbContext<AttendanceDbContext>(options =>
     options.UseOracle(oracleConnectionString));
 
 builder.Services.AddScoped<IOracleAttendanceService, OracleAttendanceService>();
+builder.Services.AddScoped<IAuditLogger, AuditLogger>();
 
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+builder.Services.AddAuthentication()
     .AddCookie(options =>
     {
         options.LoginPath = "/Accounts/Login";

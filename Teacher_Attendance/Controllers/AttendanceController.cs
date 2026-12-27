@@ -10,7 +10,10 @@ using Teacher_Attendance.Services;
 namespace Teacher_Attendance.Controllers;
 
 [Authorize]
-public class AttendanceController(AttendanceDbContext context, IOracleAttendanceService oracleService) : Controller
+public class AttendanceController(
+    AttendanceDbContext context,
+    IOracleAttendanceService oracleService,
+    IAuditLogger? auditLogger = null) : Controller
 {
     private async Task<DashboardViewModel> BuildDashboardViewModelAsync(DateTime? fromDate = null, DateTime? toDate = null)
     {
@@ -109,6 +112,16 @@ public class AttendanceController(AttendanceDbContext context, IOracleAttendance
         try
         {
             var status = await oracleService.CheckInAsync(teacherId, DateTime.Today, DateTime.Now);
+
+            if (auditLogger is not null)
+            {
+                await auditLogger.LogAsync(
+                    entityName: "Attendance",
+                    entityId: teacherId.ToString(),
+                    actionType: "CHECK_IN",
+                    newValue: $"Status={status}");
+            }
+
             TempData["Success"] = $"បានកត់ត្រា Check-In រួចរាល់ (ស្ថានភាព: {status})។";
         }
         catch (Exception ex)
@@ -140,6 +153,16 @@ public class AttendanceController(AttendanceDbContext context, IOracleAttendance
 
         record.CheckOutTime = DateTime.Now;
         await context.SaveChangesAsync();
+
+        if (auditLogger is not null)
+        {
+            await auditLogger.LogAsync(
+                entityName: "Attendance",
+                entityId: record.AttendanceId.ToString(),
+                actionType: "CHECK_OUT",
+                newValue: $"TeacherId={record.TeacherId}, CheckOut={record.CheckOutTime:HH:mm}");
+        }
+
         TempData["Success"] = "បានកត់ត្រា Check-Out រួចរាល់។";
         return RedirectToAction(nameof(Logs));
     }
@@ -205,6 +228,16 @@ public class AttendanceController(AttendanceDbContext context, IOracleAttendance
                 await oracleService.ApproveLeaveAsync(leave.LeaveId, "APPROVED");
             }
 
+            if (auditLogger is not null)
+            {
+                await auditLogger.LogAsync(
+                    entityName: "LeaveRequests",
+                    entityId: leave.LeaveId.ToString(),
+                    actionType: "EDIT_LEAVE",
+                    oldValue: $"{oldStart:yyyy-MM-dd}..{oldEnd:yyyy-MM-dd}",
+                    newValue: $"{leave.StartDate:yyyy-MM-dd}..{leave.EndDate:yyyy-MM-dd}");
+            }
+
             TempData["Success"] = $"បានកែប្រែសំណើសុំច្បាប់ #{leave.LeaveId} រួចរាល់។";
         }
         catch (Exception ex)
@@ -252,6 +285,15 @@ public class AttendanceController(AttendanceDbContext context, IOracleAttendance
             context.LeaveRequests.Remove(leave);
             await context.SaveChangesAsync();
 
+            if (auditLogger is not null)
+            {
+                await auditLogger.LogAsync(
+                    entityName: "LeaveRequests",
+                    entityId: leaveId.ToString(),
+                    actionType: "DELETE_LEAVE",
+                    oldValue: $"TeacherId={teacherId}, {startDate:yyyy-MM-dd}..{endDate:yyyy-MM-dd}");
+            }
+
             TempData["Success"] = $"បានលុបសំណើសុំច្បាប់ #{leaveId} រួចរាល់។";
         }
         catch (Exception ex)
@@ -294,9 +336,26 @@ public class AttendanceController(AttendanceDbContext context, IOracleAttendance
             sb.AppendLine(lateCount.ToString(CultureInfo.InvariantCulture));
         }
 
+        if (auditLogger is not null)
+        {
+            await auditLogger.LogAsync(
+                entityName: "AttendanceReport",
+                entityId: $"{targetYear}-{targetMonth:D2}",
+                actionType: "EXPORT_CSV",
+                newValue: $"Exported {teachers.Count} teachers to .csv");
+        }
+
         var bytes = Encoding.UTF8.GetBytes(sb.ToString());
         var fileName = $"Attendance_Report_{targetYear}_{targetMonth:D2}.csv";
         return File(bytes, "text/csv", fileName);
+    }
+
+    private static string EscapeCsv(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return string.Empty;
+        var needsQuotes = value.Contains(',') || value.Contains('"') || value.Contains('\n') || value.Contains('\r');
+        var escaped = value.Replace("\"", "\"\"");
+        return needsQuotes ? $"\"{escaped}\"" : escaped;
     }
 
     private static string ToKhmerDbError(Exception ex)
@@ -307,28 +366,8 @@ public class AttendanceController(AttendanceDbContext context, IOracleAttendance
             return "ថ្ងៃបញ្ចប់ច្បាប់មិនអាចតូចជាងថ្ងៃចាប់ផ្ដើមទេ។";
 
         if (msg.Contains("ORA-20003", StringComparison.OrdinalIgnoreCase))
-            return "គ្រូរូបនេះមានច្បាប់សម្រាក (ON_LEAVE) ដែលបានអនុម័តសម្រាប់ថ្ងៃនេះ មិនអាច Check-In បានទេ។";
+            return "មិនអាចកត់ត្រាវត្តមានជាន់គ្នា ឬក្រៅម៉ោងកំណត់បានទេ។";
 
-        if (msg.Contains("ORA-20001", StringComparison.OrdinalIgnoreCase))
-            return "គ្រូរូបនេះបាន Check-In រួចហើយសម្រាប់ថ្ងៃនេះ។";
-
-        if (msg.Contains("ORA-20002", StringComparison.OrdinalIgnoreCase))
-            return "មិនទាន់មានកំណត់ត្រា Check-In សម្រាប់ធ្វើ Check-Out ទេ។";
-
-        if (msg.Contains("ORA-00001", StringComparison.OrdinalIgnoreCase))
-            return "ទិន្នន័យនេះមានរួចហើយនៅក្នុងប្រព័ន្ធ។";
-
-        return "មានបញ្ហាក្នុងការរក្សាទុកទិន្នន័យទៅកាន់មូលដ្ឋានទិន្នន័យ Oracle។";
-    }
-
-    private static string EscapeCsv(string? value)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
-            return "\"\"";
-        }
-
-        var escaped = value.Replace("\"", "\"\"");
-        return $"\"{escaped}\"";
+        return "មានបញ្ហាក្នុងការភ្ជាប់ ឬរក្សាទុកទិន្នន័យជាមួយមូលដ្ឋានទិន្នន័យ Oracle។";
     }
 }

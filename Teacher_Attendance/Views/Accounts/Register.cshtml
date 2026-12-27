@@ -1,9 +1,9 @@
 ﻿@using System.Globalization
 @{
-Layout = null;
-ViewData["Title"] = "User Register - TEACHER ATTENDANCE";
-var returnUrl = ViewData["ReturnUrl"] as string;
-var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCulture);
+    Layout = null;
+    ViewData["Title"] = "User Register - TEACHER ATTENDANCE";
+    var returnUrl = ViewData["ReturnUrl"] as string;
+    var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCulture);
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -20,10 +20,11 @@ var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCult
         body {
             margin: 0;
             min-height: 100vh;
-            background-color: #090d16;
+            background-color: #0f0a1f;
             background-image:
-                radial-gradient(circle at 20% 20%, rgba(37, 99, 235, 0.25), transparent 45%),
-                radial-gradient(circle at 80% 80%, rgba(14, 165, 233, 0.14), transparent 45%);
+                radial-gradient(circle at 18% 18%, rgba(147, 51, 234, 0.30), transparent 45%),
+                radial-gradient(circle at 82% 82%, rgba(232, 121, 249, 0.16), transparent 45%),
+                radial-gradient(circle at 50% 0%, rgba(124, 58, 237, 0.18), transparent 55%);
             font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
             display: flex;
             align-items: center;
@@ -35,10 +36,10 @@ var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCult
             width: 100%;
             max-width: 410px;
             background-color: #ffffff;
-            border: 1px solid rgba(226, 232, 240, 0.95);
-            border-radius: 18px;
+            border: 1px solid rgba(147, 51, 234, 0.18);
+            border-radius: 22px;
             padding: 18px 22px;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+            box-shadow: 0 22px 54px rgba(15, 10, 31, 0.55);
         }
 
         .hero-brand {
@@ -48,19 +49,19 @@ var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCult
             text-align: center;
             padding-bottom: 10px;
             margin-bottom: 12px;
-            border-bottom: 1px solid #f1f5f9;
+            border-bottom: 1px solid #f3e8ff;
         }
 
         .hero-icon-lg {
             width: 44px;
             height: 44px;
-            border-radius: 13px;
-            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            border-radius: 14px;
+            background: linear-gradient(135deg, #7c3aed 0%, #9333ea 55%, #c026d3 100%);
             color: #ffffff;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 10px 20px rgba(37, 99, 235, 0.32);
+            box-shadow: 0 10px 22px rgba(147, 51, 234, 0.36);
             margin-bottom: 6px;
         }
 
@@ -68,63 +69,47 @@ var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCult
             font-size: 14px;
             font-weight: 800;
             letter-spacing: 0.5px;
-            color: #0f172a;
+            color: #1e1035;
             line-height: 1.2;
         }
 
         .date-chip {
             margin-top: 4px;
-            background-color: #f8fafc;
-            border: 1px solid #e2e8f0;
-            color: #475569;
+            background-color: #faf5ff;
+            border: 1px solid rgba(147, 51, 234, 0.25);
+            color: #7e22ce;
             font-size: 11px;
-            font-weight: 600;
+            font-weight: 700;
             padding: 2px 10px;
             border-radius: 999px;
         }
 
-        .role-pills {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-        }
-
-        .role-pill {
-            border: 1.5px solid #e2e8f0;
-            background-color: #f8fafc;
-            color: #334155;
-            border-radius: 9px;
-            padding: 6px 10px;
+        .role-locked-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 11px;
+            background-color: #faf5ff;
+            border: 1.5px solid #d8b4fe;
+            color: #6b21a8;
             font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-
-        .role-pill:hover {
-            border-color: #93c5fd;
-        }
-
-        .role-pill.active {
-            border-color: #2563eb;
-            background-color: #eff6ff;
-            color: #1d4ed8;
-            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+            font-weight: 700;
         }
 
         .form-label {
-            color: #1e293b;
+            color: #2e1065;
             font-size: 12px;
-            font-weight: 600;
+            font-weight: 700;
             margin-bottom: 3px;
         }
 
         .form-control, .form-select {
-            border-radius: 9px;
+            border-radius: 11px;
             padding: 6px 10px;
-            border: 1.5px solid #cbd5e1;
+            border: 1.5px solid #ddd6fe;
             font-size: 13px;
-            color: #0f172a;
+            color: #1e1035;
             background-color: #ffffff;
         }
 
@@ -139,8 +124,8 @@ var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCult
         }
 
         .form-control:focus, .form-select:focus {
-            border-color: #2563eb;
-            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+            border-color: #a855f7;
+            box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.18);
         }
 
         .photo-upload-row {
@@ -154,8 +139,8 @@ var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCult
             height: 38px;
             border-radius: 50%;
             object-fit: cover;
-            border: 1.5px solid #cbd5e1;
-            background-color: #f8fafc;
+            border: 1.5px solid #d8b4fe;
+            background-color: #faf5ff;
             flex-shrink: 0;
         }
 
@@ -166,11 +151,11 @@ var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCult
         }
 
         .btn-eye {
-            border: 1.5px solid #cbd5e1;
+            border: 1.5px solid #ddd6fe;
             border-left: 0;
-            border-radius: 0 9px 9px 0;
+            border-radius: 0 11px 11px 0;
             background-color: #ffffff;
-            color: #475569;
+            color: #6b21a8;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -179,32 +164,40 @@ var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCult
         }
 
         .btn-eye:hover {
-            background-color: #f1f5f9;
-            color: #0f172a;
+            background-color: #faf5ff;
+            color: #7e22ce;
+        }
+
+        .link-accent {
+            color: #9333ea;
+        }
+
+        .link-accent:hover {
+            color: #7e22ce;
         }
 
         .btn-submit-main {
-            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            background: linear-gradient(135deg, #7c3aed 0%, #9333ea 55%, #c026d3 100%);
             border: none;
-            border-radius: 10px;
+            border-radius: 12px;
             padding: 9px 14px;
             font-weight: 700;
             font-size: 14px;
             color: #ffffff;
-            box-shadow: 0 8px 18px rgba(37, 99, 235, 0.28);
+            box-shadow: 0 10px 22px rgba(147, 51, 234, 0.34);
             transition: transform 0.15s ease, box-shadow 0.15s ease;
         }
 
         .btn-submit-main:hover {
             transform: translateY(-1px);
-            box-shadow: 0 12px 22px rgba(37, 99, 235, 0.35);
+            box-shadow: 0 14px 26px rgba(147, 51, 234, 0.42);
             color: #ffffff;
         }
 
         @@media (max-width: 576px) {
             .reg-card {
                 padding: 16px 15px;
-                border-radius: 16px;
+                border-radius: 18px;
             }
         }
     </style>
@@ -224,14 +217,21 @@ var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCult
 
     <div class="mb-2 text-center">
         <h1 class="h6 fw-bold text-dark mb-0">User Register</h1>
-        <p class="text-muted small mb-0" style="font-size: 12px;">Create an account to access Dashboard</p>
+        <p class="text-muted small mb-0" style="font-size: 12px;">Create a TEACHER account to access Dashboard</p>
     </div>
+
+    @if (ViewBag.Error is string viewErr && !string.IsNullOrWhiteSpace(viewErr))
+    {
+        <div class="alert alert-danger py-1.5 px-2.5 small rounded-3 mb-2" role="alert">
+            @viewErr
+        </div>
+    }
 
     @if (TempData["Error"] is string errorMsg)
     {
-    <div class="alert alert-danger py-1.5 px-2.5 small rounded-3 mb-2" role="alert">
-        @errorMsg
-    </div>
+        <div class="alert alert-danger py-1.5 px-2.5 small rounded-3 mb-2" role="alert">
+            @errorMsg
+        </div>
     }
 
     <div id="clientValidationAlert" class="alert alert-warning py-1.5 px-2.5 small rounded-3 mb-2 d-none" role="alert"></div>
@@ -239,6 +239,7 @@ var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCult
     <form id="registerForm" asp-controller="Accounts" asp-action="Register" method="post" enctype="multipart/form-data" autocomplete="off" class="d-flex flex-column gap-2">
         @Html.AntiForgeryToken()
         <input type="hidden" name="returnUrl" value="@returnUrl" />
+        <input type="hidden" name="role" value="TEACHER" />
 
         <div>
             <label for="username" class="form-label">Username</label>
@@ -249,6 +250,20 @@ var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCult
                    placeholder="User name"
                    autocomplete="off"
                    required />
+        </div>
+
+        <div id="gmailGroup">
+            <label for="gmail" class="form-label">Teacher Gmail</label>
+            <input id="gmail"
+                   type="email"
+                   name="gmail"
+                   class="form-control"
+                   placeholder="teacher@gmail.com"
+                   autocomplete="off"
+                   required />
+            <div class="form-text" style="font-size: 11px; color: #6b21a8;">
+                Must match the Gmail registered in Teachers.
+            </div>
         </div>
 
         <div>
@@ -294,7 +309,7 @@ var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCult
                    type="password"
                    name="confirmPassword"
                    class="form-control"
-                   placeholder="Comfirm Password"
+                   placeholder="Confirm Password"
                    autocomplete="new-password"
                    minlength="6"
                    required />
@@ -304,7 +319,7 @@ var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCult
             <label for="photo" class="form-label">Upload Photo</label>
             <div class="photo-upload-row">
                 <img id="photoPreview"
-                     src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='38' height='38' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='1.8'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 20c0-4 3.6-7 8-7s8 3 8 7'/%3E%3C/svg%3E"
+                     src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='38' height='38' viewBox='0 0 24 24' fill='none' stroke='%239333ea' stroke-width='1.8'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 20c0-4 3.6-7 8-7s8 3 8 7'/%3E%3C/svg%3E"
                      alt="Photo preview"
                      class="photo-preview-sm" />
                 <input id="photo"
@@ -316,15 +331,10 @@ var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCult
         </div>
 
         <div>
-            <label class="form-label">Role</label>
-            <div class="role-pills">
-                <button type="button" class="role-pill" data-role="ADMIN">ADMIN</button>
-                <button type="button" class="role-pill active" data-role="TEACHER">TEACHER</button>
+            <label class="form-label d-block">Role</label>
+            <div class="role-locked-badge">
+                <span>TEACHER (Admin accounts are assigned by Admin)</span>
             </div>
-            <select id="role" name="role" class="form-select d-none" required>
-                <option value="ADMIN">ADMIN</option>
-                <option value="TEACHER" selected>TEACHER</option>
-            </select>
         </div>
 
         <button type="submit" class="btn-submit-main w-100 mt-1">
@@ -333,7 +343,7 @@ var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCult
 
         <div class="text-center small text-muted pt-2 mt-1 border-top" style="font-size: 12px;">
             <span>Already have an account?</span>
-            <a asp-controller="Accounts" asp-action="Login" asp-route-returnUrl="@returnUrl" class="text-decoration-none fw-bold ms-1" style="color: #2563eb;">
+            <a asp-controller="Accounts" asp-action="Login" asp-route-returnUrl="@returnUrl" class="text-decoration-none fw-bold ms-1 link-accent">
                 Login
             </a>
         </div>
@@ -344,22 +354,21 @@ var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCult
 <script>
     (function () {
         const userInput = document.getElementById("username");
+        const gmailInput = document.getElementById("gmail");
         const fullNameInput = document.getElementById("fullName");
         const passInput = document.getElementById("password");
         const confirmInput = document.getElementById("confirmPassword");
         const photoInput = document.getElementById("photo");
         const photoPreview = document.getElementById("photoPreview");
-        const roleSelect = document.getElementById("role");
-        const rolePills = document.querySelectorAll(".role-pill");
         const toggleBtn = document.getElementById("btnTogglePass");
         const eyeOpenIcon = document.getElementById("eyeOpenIcon");
         const eyeClosedIcon = document.getElementById("eyeClosedIcon");
         const formEl = document.getElementById("registerForm");
         const alertBox = document.getElementById("clientValidationAlert");
 
-        // Clear any browser autofilled values on load
         setTimeout(function () {
             if (userInput) userInput.value = "";
+            if (gmailInput) gmailInput.value = "";
             if (fullNameInput) fullNameInput.value = "";
             if (passInput) passInput.value = "";
             if (confirmInput) confirmInput.value = "";
@@ -374,18 +383,6 @@ var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCult
             });
         }
 
-        rolePills.forEach(function (pill) {
-            pill.addEventListener("click", function () {
-                const roleVal = this.getAttribute("data-role");
-                if (roleSelect && roleVal) {
-                    roleSelect.value = roleVal;
-                }
-                rolePills.forEach(function (p) {
-                    p.classList.toggle("active", p === pill);
-                });
-            });
-        });
-
         if (toggleBtn && passInput && eyeOpenIcon && eyeClosedIcon) {
             toggleBtn.addEventListener("click", function () {
                 const isPass = passInput.type === "password";
@@ -399,6 +396,13 @@ var todayBadge = DateTime.Now.ToString("MMM dd, yyyy", CultureInfo.InvariantCult
             formEl.addEventListener("submit", function (event) {
                 alertBox.classList.add("d-none");
                 alertBox.textContent = "";
+
+                if (!gmailInput || !gmailInput.value.trim()) {
+                    event.preventDefault();
+                    alertBox.textContent = "Please enter the Gmail registered in Teachers.";
+                    alertBox.classList.remove("d-none");
+                    return;
+                }
 
                 if (passInput.value.length < 6) {
                     event.preventDefault();
